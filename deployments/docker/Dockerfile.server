@@ -1,0 +1,21 @@
+# Stage 1: Build
+FROM maven:3.9-eclipse-temurin-21-alpine AS builder
+WORKDIR /build
+
+# Copy POM and download dependencies (cached layer)
+COPY aegis-server/pom.xml aegis-server/pom.xml
+COPY aegis-server/.mvn aegis-server/.mvn
+COPY aegis-server/mvnw aegis-server/mvnw
+RUN cd aegis-server && chmod +x mvnw && ./mvnw dependency:go-offline -B
+
+# Copy source and build
+COPY aegis-server/src aegis-server/src
+RUN cd aegis-server && ./mvnw clean package -DskipTests -B
+
+# Stage 2: Runtime
+FROM eclipse-temurin:21-jre-alpine
+RUN apk --no-cache add curl
+WORKDIR /app
+COPY --from=builder /build/aegis-server/target/*.jar aegis-server.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "aegis-server.jar"]

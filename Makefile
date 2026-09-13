@@ -1,0 +1,35 @@
+.PHONY: build build-server build-worker build-cli test test-server test-worker run stop demo chaos clean
+
+build: build-server build-worker build-cli
+
+build-server:
+	cd aegis-server && ./mvnw clean package -DskipTests
+
+build-worker:
+	cd aegis-worker && CGO_ENABLED=0 go build -o ../bin/aegis-worker ./cmd/worker
+
+build-cli:
+	cd aegis-cli && CGO_ENABLED=0 go build -o ../bin/aegis-cli ./cmd/cli
+
+test: test-server test-worker
+
+test-server:
+	cd aegis-server && ./mvnw test
+
+test-worker:
+	cd aegis-worker && go test ./... -v -count=1
+
+run:
+	docker compose up --build -d
+
+stop:
+	docker compose down -v
+
+demo:
+	./scripts/demo.sh
+
+chaos:
+	./scripts/chaos.sh
+
+clean:
+	rm -rf bin/ aegis-server/target/

@@ -1,0 +1,38 @@
+server:
+  port: 8080
+
+spring:
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+  datasource:
+    url: jdbc:postgresql://localhost:5432/aegis
+    username: aegis
+    password: aegis
+    hikari:
+      maximum-pool-size: 25
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+aegis:
+  scheduler:
+    interval: 5000
+  monitor:
+    interval: 10000
+    worker-offline-threshold: 60000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,info
+  metrics:
+    tags:
+      application: aegis

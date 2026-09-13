@@ -1,0 +1,45 @@
+# Compiled Java binaries and Maven build artifacts
+target/
+aegis-server/target/
+*.class
+*.jar
+*.war
+*.ear
+!.mvn/wrapper/*.jar
+
+# Go binaries and build artifacts
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+aegis-worker/vendor/
+aegis-cli/vendor/
+
+# IDE and Editor Files
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Environment & local configurations
+.env
+.env.*.local
+*.log
+
+# Docker
+.docker/

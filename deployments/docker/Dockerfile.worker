@@ -1,0 +1,13 @@
+# Stage 1: Build
+FROM golang:1.22-alpine AS builder
+WORKDIR /build
+COPY aegis-worker/go.mod aegis-worker/go.sum ./
+RUN go mod download
+COPY aegis-worker/ .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o aegis-worker ./cmd/worker
+
+# Stage 2: Runtime
+FROM alpine:3.19
+RUN apk --no-cache add ca-certificates
+COPY --from=builder /build/aegis-worker /usr/local/bin/aegis-worker
+ENTRYPOINT ["aegis-worker"]
