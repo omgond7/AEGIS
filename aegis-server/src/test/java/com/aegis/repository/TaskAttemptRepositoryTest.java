@@ -34,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TaskAttemptRepositoryTest {
 
     @Container
+    @SuppressWarnings("resource")
     static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("aegis")
             .withUsername("aegis")

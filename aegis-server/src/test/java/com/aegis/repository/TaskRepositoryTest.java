@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TaskRepositoryTest {
 
     @Container
+    @SuppressWarnings("resource")
     static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("aegis")
             .withUsername("aegis")
@@ -250,7 +251,7 @@ class TaskRepositoryTest {
                 Map.of()
         );
         taskRepository.enqueueTasks(List.of(taskId));
-        Task claimed = taskRepository.claimTask(UUID.randomUUID(), null).orElseThrow();
+        assertThat(taskRepository.claimTask(UUID.randomUUID(), null)).isPresent();
 
         // Artificially expire lease in database
         jdbcTemplate.update("UPDATE tasks SET lease_expires_at = NOW() - INTERVAL '10 seconds' WHERE id = ?", taskId);

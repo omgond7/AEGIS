@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WorkflowRepositoryTest {
 
     @Container
+    @SuppressWarnings("resource")
     static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("aegis")
             .withUsername("aegis")
@@ -209,7 +210,7 @@ class WorkflowRepositoryTest {
     @Test
     @DisplayName("Should find workflows by status ordered by created_at DESC")
     void shouldFindByStatus() {
-        Workflow wf1 = workflowRepository.save(Workflow.builder()
+        workflowRepository.save(Workflow.builder()
                 .name("order-1")
                 .status(WorkflowStatus.CREATED)
                 .metadata(Map.of())
@@ -218,7 +219,7 @@ class WorkflowRepositoryTest {
                 .version(1)
                 .build());
 
-        Workflow wf2 = workflowRepository.save(Workflow.builder()
+        workflowRepository.save(Workflow.builder()
                 .name("order-2")
                 .status(WorkflowStatus.CREATED)
                 .metadata(Map.of())
