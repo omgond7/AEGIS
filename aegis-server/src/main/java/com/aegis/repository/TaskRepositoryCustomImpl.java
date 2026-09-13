@@ -1,0 +1,200 @@
+package com.aegis.repository;
+
+import com.aegis.model.Task;
+import com.aegis.model.enums.TaskStatus;
+import com.aegis.model.enums.TaskType;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+
+import java.sql.Timestamp;
+import java.util.*;
+
+@Repository
+@RequiredArgsConstructor
+public class TaskRepositoryCustomImpl implements TaskRepositoryCustom {
+
+    private final JdbcTemplate jdbcTemplate;
+    private final ObjectMapper objectMapper;
+
+    private final RowMapper<Task> taskRowMapper = (rs, rowNum) -> {
+        Task t = new Task();
+        t.setId(rs.getObject("id", UUID.class));
+        t.setWorkflowId(rs.getObject("workflow_id", UUID.class));
+        t.setName(rs.getString("name"));
+
+        String typeStr = rs.getString("type");
+        if (typeStr != null) {
+            t.setType(TaskType.valueOf(typeStr));
+        }
+
+        String statusStr = rs.getString("status");
+        if (statusStr != null) {
+            t.setStatus(TaskStatus.valueOf(statusStr));
+        }
+
+        t.setPriority(rs.getInt("priority"));
+        t.setPayload(deserializeJson(rs.getString("payload")));
+        t.setResult(deserializeJson(rs.getString("result")));
+        t.setErrorMessage(rs.getString("error_message"));
+
+        t.setWorkerId(rs.getObject("worker_id", UUID.class));
+        t.setLeaseId(rs.getObject("lease_id", UUID.class));
+
+        Timestamp leaseExpiresAt = rs.getTimestamp("lease_expires_at");
+        t.setLeaseExpiresAt(leaseExpiresAt != null ? leaseExpiresAt.toInstant() : null);
+
+        t.setLeaseVersion(rs.getInt("lease_version"));
+        t.setMaxRetries(rs.getInt("max_retries"));
+        t.setRetryCount(rs.getInt("retry_count"));
+        t.setTimeoutSeconds(rs.getInt("timeout_seconds"));
+        t.setHeartbeatTimeoutSeconds(rs.getInt("heartbeat_timeout_seconds"));
+
+        t.setIdempotencyKey(rs.getString("idempotency_key"));
+        t.setRateLimitKey(rs.getString("rate_limit_key"));
+
+        Object rateLimitPerSec = rs.getObject("rate_limit_per_second");
+        t.setRateLimitPerSecond(rateLimitPerSec != null ? ((Number) rateLimitPerSec).intValue() : null);
+
+        Timestamp createdAt = rs.getTimestamp("created_at");
+        t.setCreatedAt(createdAt != null ? createdAt.toInstant() : null);
+
+        Timestamp updatedAt = rs.getTimestamp("updated_at");
+        t.setUpdatedAt(updatedAt != null ? updatedAt.toInstant() : null);
+
+        Timestamp queuedAt = rs.getTimestamp("queued_at");
+        t.setQueuedAt(queuedAt != null ? queuedAt.toInstant() : null);
+
+        Timestamp startedAt = rs.getTimestamp("started_at");
+        t.setStartedAt(startedAt != null ? startedAt.toInstant() : null);
+
+        Timestamp completedAt = rs.getTimestamp("completed_at");
+        t.setCompletedAt(completedAt != null ? completedAt.toInstant() : null);
+
+        return t;
+    };
+
+    @Override
+    public Optional<Task> claimTask(UUID workerId, List<TaskType> taskTypes) {
+        String sql = """
+            WITH claimable AS (
+                SELECT id
+                FROM tasks
+                WHERE status = 'QUEUED'
+                  AND (queued_at IS NULL OR queued_at <= NOW())
+                  AND (CAST(? AS TEXT) IS NULL OR type = ANY(?::text[]))
+                ORDER BY priority DESC, queued_at ASC
+                LIMIT 1
+                FOR UPDATE SKIP LOCKED
+            )
+            UPDATE tasks
+            SET status = 'LEASED',
+                worker_id = ?,
+                lease_id = gen_random_uuid(),
+                lease_expires_at = NOW() + (heartbeat_timeout_seconds || ' seconds')::INTERVAL,
+                lease_version = lease_version + 1,
+                updated_at = NOW()
+            FROM claimable
+            WHERE tasks.id = claimable.id
+            RETURNING tasks.*;
+            """;
+
+        String typesArray = (taskTypes == null || taskTypes.isEmpty()) ? null :
+            "{" + String.join(",", taskTypes.stream().map(Enum::name).toList()) + "}";
+
+        List<Task> result = jdbcTemplate.query(sql, taskRowMapper,
+            typesArray, typesArray, workerId);
+
+        return result.isEmpty() ? Optional.empty() : Optional.of(result.get(0));
+    }
+
+    @Override
+    public List<Task> reclaimExpiredLeases() {
+        String sql = """
+            UPDATE tasks
+            SET status = 'QUEUED',
+                worker_id = NULL,
+                lease_id = NULL,
+                lease_expires_at = NULL,
+                lease_version = lease_version + 1,
+                retry_count = retry_count + 1,
+                queued_at = NOW(),
+                updated_at = NOW()
+            WHERE status IN ('LEASED', 'RUNNING')
+              AND lease_expires_at < NOW()
+            RETURNING *;
+            """;
+
+        return jdbcTemplate.query(sql, taskRowMapper);
+    }
+
+    @Override
+    public void createBatchWithDependencies(List<Task> tasks, Map<UUID, List<UUID>> dependencies) {
+        String taskSql = """
+            INSERT INTO tasks (id, workflow_id, name, type, status, priority, payload,
+                max_retries, retry_count, timeout_seconds, heartbeat_timeout_seconds,
+                rate_limit_key, rate_limit_per_second, idempotency_key,
+                created_at, updated_at, lease_version)
+            VALUES (?, ?, ?, ?, 'PENDING', ?, ?::jsonb, ?, 0, ?, ?, ?, ?, ?, NOW(), NOW(), 0)
+            """;
+
+        for (Task task : tasks) {
+            String payloadJson = serializeJson(task.getPayload());
+            UUID taskId = task.getId() != null ? task.getId() : UUID.randomUUID();
+            task.setId(taskId);
+            jdbcTemplate.update(taskSql,
+                taskId, task.getWorkflowId(), task.getName(),
+                task.getType().name(), task.getPriority(), payloadJson,
+                task.getMaxRetries() > 0 ? task.getMaxRetries() : 3,
+                task.getTimeoutSeconds() > 0 ? task.getTimeoutSeconds() : 300,
+                task.getHeartbeatTimeoutSeconds() > 0 ? task.getHeartbeatTimeoutSeconds() : 30,
+                task.getRateLimitKey(), task.getRateLimitPerSecond(),
+                task.getIdempotencyKey());
+        }
+
+        if (dependencies != null && !dependencies.isEmpty()) {
+            String depSql = "INSERT INTO task_dependencies (task_id, depends_on_task_id) VALUES (?, ?)";
+            for (var entry : dependencies.entrySet()) {
+                for (UUID depId : entry.getValue()) {
+                    jdbcTemplate.update(depSql, entry.getKey(), depId);
+                }
+            }
+        }
+    }
+
+    @Override
+    public List<UUID> getDependencies(UUID taskId) {
+        return jdbcTemplate.queryForList(
+            "SELECT depends_on_task_id FROM task_dependencies WHERE task_id = ?",
+            UUID.class, taskId);
+    }
+
+    @Override
+    public List<UUID> getDependents(UUID taskId) {
+        return jdbcTemplate.queryForList(
+            "SELECT task_id FROM task_dependencies WHERE depends_on_task_id = ?",
+            UUID.class, taskId);
+    }
+
+    private String serializeJson(Map<String, Object> map) {
+        if (map == null) return "{}";
+        try {
+            return objectMapper.writeValueAsString(map);
+        } catch (JsonProcessingException e) {
+            throw new RuntimeException("Failed to serialize JSON", e);
+        }
+    }
+
+    private Map<String, Object> deserializeJson(String json) {
+        if (json == null || json.isBlank()) return Collections.emptyMap();
+        try {
+            return objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {});
+        } catch (JsonProcessingException e) {
+            throw new RuntimeException("Failed to deserialize JSON: " + json, e);
+        }
+    }
+}
