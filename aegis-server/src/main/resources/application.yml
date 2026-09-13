@@ -8,7 +8,7 @@ spring:
   jackson:
     property-naming-strategy: SNAKE_CASE
   datasource:
-    url: jdbc:postgresql://localhost:5432/aegis
+    url: jdbc:postgresql://localhost:5432/aegis?stringtype=unspecified
     username: aegis
     password: aegis
     hikari:
