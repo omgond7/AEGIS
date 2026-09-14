@@ -90,4 +90,21 @@ public interface TaskRepository extends CrudRepository<Task, UUID>, TaskReposito
 
     @Query("SELECT COALESCE(EXTRACT(EPOCH FROM NOW() - MIN(queued_at)), 0) FROM tasks WHERE status = 'QUEUED'")
     double getOldestQueuedAge();
+
+    @Modifying
+    @Query("""
+        UPDATE tasks SET
+            status = 'QUEUED',
+            retry_count = 0,
+            queued_at = NOW(),
+            worker_id = NULL,
+            lease_id = NULL,
+            lease_expires_at = NULL,
+            error_message = NULL,
+            completed_at = NULL,
+            updated_at = NOW(),
+            version = version + 1
+        WHERE id = :id
+        """)
+    int resetForRetry(@Param("id") UUID id);
 }
