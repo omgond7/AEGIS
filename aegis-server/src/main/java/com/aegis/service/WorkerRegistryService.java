@@ -1,0 +1,83 @@
+package com.aegis.service;
+
+import com.aegis.dto.request.RegisterWorkerRequest;
+import com.aegis.dto.response.WorkerResponse;
+import com.aegis.exception.NotFoundException;
+import com.aegis.model.Worker;
+import com.aegis.model.enums.WorkerStatus;
+import com.aegis.repository.WorkerRepository;
+import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class WorkerRegistryService {
+
+    private static final Logger log = LoggerFactory.getLogger(WorkerRegistryService.class);
+
+    private final WorkerRepository workerRepository;
+
+    @Transactional
+    public WorkerResponse register(RegisterWorkerRequest request) {
+        Worker worker = Worker.builder()
+                .name(request.name())
+                .status(WorkerStatus.ACTIVE)
+                .capabilities(request.capabilities() != null ? request.capabilities() : Collections.emptyList())
+                .maxConcurrency(request.maxConcurrency())
+                .currentTasks(0)
+                .registeredAt(Instant.now())
+                .lastHeartbeatAt(Instant.now())
+                .build();
+
+        Worker saved = workerRepository.save(worker);
+        log.info("Registered worker {} ('{}') with concurrency {}", saved.getId(), saved.getName(), saved.getMaxConcurrency());
+        return toWorkerResponse(saved);
+    }
+
+    @Transactional
+    public WorkerResponse heartbeat(UUID id) {
+        Worker worker = workerRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Worker not found: " + id));
+
+        workerRepository.heartbeat(id);
+        Worker refreshed = workerRepository.findById(id).orElse(worker);
+        return toWorkerResponse(refreshed);
+    }
+
+    @Transactional
+    public void deregister(UUID id) {
+        if (!workerRepository.existsById(id)) {
+            throw new NotFoundException("Worker not found: " + id);
+        }
+        workerRepository.deleteById(id);
+        log.info("Deregistered worker {}", id);
+    }
+
+    @Transactional(readOnly = true)
+    public List<WorkerResponse> listWorkers() {
+        return workerRepository.findAllOrdered().stream()
+                .map(this::toWorkerResponse)
+                .toList();
+    }
+
+    private WorkerResponse toWorkerResponse(Worker worker) {
+        return new WorkerResponse(
+                worker.getId(),
+                worker.getName(),
+                worker.getStatus() != null ? worker.getStatus().name() : null,
+                worker.getCapabilities() != null ? worker.getCapabilities() : Collections.emptyList(),
+                worker.getMaxConcurrency(),
+                worker.getCurrentTasks(),
+                worker.getRegisteredAt(),
+                worker.getLastHeartbeatAt()
+        );
+    }
+}
