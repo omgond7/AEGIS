@@ -117,19 +117,27 @@ public class TaskRepositoryCustomImpl implements TaskRepositoryCustom {
     @Override
     public List<Task> reclaimExpiredLeases() {
         String sql = """
-            UPDATE tasks
-            SET status = CASE WHEN retry_count >= max_retries THEN 'DEAD_LETTERED' ELSE 'QUEUED' END,
-                worker_id = NULL,
-                lease_id = NULL,
-                lease_expires_at = NULL,
-                lease_version = lease_version + 1,
-                retry_count = retry_count + 1,
-                queued_at = CASE WHEN retry_count >= max_retries THEN NULL ELSE NOW() END,
-                error_message = CASE WHEN retry_count >= max_retries THEN 'Max retries exceeded on lease expiration' ELSE error_message END,
-                updated_at = NOW()
-            WHERE status IN ('LEASED', 'RUNNING')
-              AND lease_expires_at < NOW()
-            RETURNING *;
+            WITH updated AS (
+                UPDATE tasks
+                SET status = CASE WHEN retry_count >= max_retries THEN 'DEAD_LETTERED' ELSE 'QUEUED' END,
+                    worker_id = NULL,
+                    lease_id = NULL,
+                    lease_expires_at = NULL,
+                    lease_version = lease_version + 1,
+                    retry_count = retry_count + 1,
+                    queued_at = CASE WHEN retry_count >= max_retries THEN NULL ELSE NOW() END,
+                    error_message = CASE WHEN retry_count >= max_retries THEN 'Max retries exceeded on lease expiration' ELSE error_message END,
+                    updated_at = NOW()
+                WHERE status IN ('LEASED', 'RUNNING')
+                  AND lease_expires_at < NOW()
+                RETURNING *
+            ),
+            inserted_dlq AS (
+                INSERT INTO dead_letter_queue (task_id, workflow_id, task_name, reason, last_error, total_attempts, original_payload)
+                SELECT id, workflow_id, name, 'MAX_RETRIES_EXCEEDED', error_message, retry_count, payload
+                FROM updated WHERE status = 'DEAD_LETTERED'
+            )
+            SELECT * FROM updated;
             """;
 
         return jdbcTemplate.query(sql, taskRowMapper);

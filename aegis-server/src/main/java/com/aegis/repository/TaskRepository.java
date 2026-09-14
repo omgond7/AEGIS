@@ -17,7 +17,7 @@ public interface TaskRepository extends CrudRepository<Task, UUID>, TaskReposito
     List<Task> findByWorkflowId(@Param("workflowId") UUID workflowId);
 
     @Modifying
-    @Query("UPDATE tasks SET status = :status, updated_at = NOW() WHERE id = :id")
+    @Query("UPDATE tasks SET status = :status, completed_at = CASE WHEN :status IN ('SUCCEEDED', 'FAILED', 'TIMED_OUT', 'DEAD_LETTERED', 'CANCELLED') THEN NOW() ELSE completed_at END, updated_at = NOW() WHERE id = :id")
     int updateStatus(@Param("id") UUID id, @Param("status") String status);
 
     @Modifying
