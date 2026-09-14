@@ -3,6 +3,7 @@ package com.aegis.controller;
 import com.aegis.dto.request.*;
 import com.aegis.dto.response.ClaimTaskResponse;
 import com.aegis.dto.response.HeartbeatResponse;
+import com.aegis.dto.response.QueueMetricsResponse;
 import com.aegis.dto.response.TaskAttemptResponse;
 import com.aegis.dto.response.TaskResponse;
 import com.aegis.service.TaskService;
@@ -20,6 +21,11 @@ import java.util.UUID;
 public class TaskController {
 
     private final TaskService taskService;
+
+    @GetMapping("/queue/metrics")
+    public ResponseEntity<QueueMetricsResponse> getQueueMetrics() {
+        return ResponseEntity.ok(taskService.getQueueMetrics());
+    }
 
     @GetMapping("/{id}")
     public ResponseEntity<TaskResponse> getTask(@PathVariable UUID id) {

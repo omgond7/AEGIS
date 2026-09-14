@@ -39,4 +39,43 @@ public class SkipLockedTaskQueue implements TaskQueue {
     public Optional<Task> claim(UUID workerId) {
         return claim(workerId, Collections.emptyList());
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int getQueueDepth() {
+        return taskRepository.getQueueDepth();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public com.aegis.dto.response.QueueMetricsResponse getMetrics() {
+        int totalDepth = taskRepository.getQueueDepth();
+
+        java.util.Map<Integer, Long> depthByPriority = new java.util.LinkedHashMap<>();
+        for (java.util.Map<String, Object> row : taskRepository.getQueueDepthByPriority()) {
+            Number priority = (Number) row.get("priority");
+            Number cnt = (Number) row.get("cnt");
+            if (priority != null && cnt != null) {
+                depthByPriority.put(priority.intValue(), cnt.longValue());
+            }
+        }
+
+        java.util.Map<String, Long> depthByType = new java.util.LinkedHashMap<>();
+        for (java.util.Map<String, Object> row : taskRepository.getQueueDepthByType()) {
+            Object type = row.get("type");
+            Number cnt = (Number) row.get("cnt");
+            if (type != null && cnt != null) {
+                depthByType.put(type.toString(), cnt.longValue());
+            }
+        }
+
+        double oldestQueuedAge = taskRepository.getOldestQueuedAge();
+
+        return new com.aegis.dto.response.QueueMetricsResponse(
+                totalDepth,
+                depthByPriority,
+                depthByType,
+                oldestQueuedAge
+        );
+    }
 }

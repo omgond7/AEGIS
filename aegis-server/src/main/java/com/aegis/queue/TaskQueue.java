@@ -25,4 +25,14 @@ public interface TaskQueue {
      * @return the claimed task with lease information, or empty if none available
      */
     Optional<Task> claim(UUID workerId);
+
+    /**
+     * Returns the total count of tasks currently in QUEUED status.
+     */
+    int getQueueDepth();
+
+    /**
+     * Returns comprehensive queue metrics and distributions across priorities and types.
+     */
+    com.aegis.dto.response.QueueMetricsResponse getMetrics();
 }

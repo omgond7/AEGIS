@@ -46,6 +46,20 @@ public class DispatcherService {
     }
 
     /**
+     * Returns current queue depth.
+     */
+    public int getQueueDepth() {
+        return queue.getQueueDepth();
+    }
+
+    /**
+     * Returns real-time queue metrics and distributions.
+     */
+    public com.aegis.dto.response.QueueMetricsResponse getQueueMetrics() {
+        return queue.getMetrics();
+    }
+
+    /**
      * Transitions a leased task to RUNNING and records an attempt audit record.
      */
     @Transactional

@@ -6,6 +6,7 @@ import com.aegis.dto.request.FailTaskRequest;
 import com.aegis.dto.request.HeartbeatTaskRequest;
 import com.aegis.dto.response.ClaimTaskResponse;
 import com.aegis.dto.response.HeartbeatResponse;
+import com.aegis.dto.response.QueueMetricsResponse;
 import com.aegis.dto.response.TaskAttemptResponse;
 import com.aegis.dto.response.TaskResponse;
 import com.aegis.exception.ConflictException;
@@ -69,6 +70,11 @@ public class TaskService {
         return taskAttemptRepository.findByTaskIdOrderByAttemptNumber(taskId).stream()
                 .map(this::toTaskAttemptResponse)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public QueueMetricsResponse getQueueMetrics() {
+        return dispatcherService.getQueueMetrics();
     }
 
     @Transactional
