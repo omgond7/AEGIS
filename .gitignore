@@ -49,3 +49,11 @@ Thumbs.db
 # Editor temporary/history folders
 .history/
 
+# Build and release temporary files
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+*.orig
+

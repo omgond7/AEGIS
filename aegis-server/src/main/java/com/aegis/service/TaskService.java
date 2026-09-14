@@ -15,7 +15,6 @@ import com.aegis.exception.NotFoundException;
 import com.aegis.exception.ValidationException;
 import com.aegis.model.Task;
 import com.aegis.model.TaskAttempt;
-import com.aegis.model.Worker;
 import com.aegis.model.enums.TaskStatus;
 import com.aegis.model.enums.TaskType;
 import com.aegis.repository.TaskAttemptRepository;
