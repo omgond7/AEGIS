@@ -8,12 +8,10 @@ import com.aegis.dto.response.ClaimTaskResponse;
 import com.aegis.dto.response.HeartbeatResponse;
 import com.aegis.dto.response.TaskAttemptResponse;
 import com.aegis.dto.response.TaskResponse;
-import com.aegis.engine.StateMachine;
 import com.aegis.exception.ConflictException;
 import com.aegis.exception.LeaseExpiredException;
 import com.aegis.exception.NotFoundException;
 import com.aegis.exception.ValidationException;
-import com.aegis.queue.TaskQueue;
 import com.aegis.model.Task;
 import com.aegis.model.TaskAttempt;
 import com.aegis.model.enums.TaskStatus;
@@ -21,8 +19,6 @@ import com.aegis.model.enums.TaskType;
 import com.aegis.repository.TaskAttemptRepository;
 import com.aegis.repository.TaskRepository;
 import com.aegis.repository.WorkerRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,8 +39,7 @@ public class TaskService {
     private final TaskRepository taskRepository;
     private final TaskAttemptRepository taskAttemptRepository;
     private final WorkerRepository workerRepository;
-    private final TaskQueue taskQueue;
-    private final ObjectMapper objectMapper;
+    private final DispatcherService dispatcherService;
     private final JdbcTemplate jdbcTemplate;
 
     @Transactional(readOnly = true)
@@ -95,7 +90,7 @@ public class TaskService {
             }
         }
 
-        Optional<Task> claimed = taskQueue.claim(request.workerId(), types);
+        Optional<Task> claimed = dispatcherService.claimTask(request.workerId(), types);
         if (claimed.isEmpty()) {
             return Optional.empty();
         }
@@ -109,27 +104,7 @@ public class TaskService {
 
     @Transactional
     public TaskResponse startTask(UUID taskId, UUID leaseId) {
-        Task task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new NotFoundException("Task not found: " + taskId));
-
-        StateMachine.validateTransition(task.getStatus(), TaskStatus.RUNNING);
-
-        int updated = taskRepository.startTask(taskId, leaseId);
-        if (updated == 0) {
-            throw new LeaseExpiredException("Task lease has expired or invalid lease ID: " + leaseId);
-        }
-
-        int nextAttempt = taskAttemptRepository.getMaxAttemptNumber(taskId) + 1;
-        TaskAttempt attempt = TaskAttempt.builder()
-                .taskId(taskId)
-                .workerId(task.getWorkerId())
-                .attemptNumber(nextAttempt)
-                .status("RUNNING")
-                .startedAt(Instant.now())
-                .build();
-        taskAttemptRepository.save(attempt);
-
-        log.info("Task {} started with attempt {}", taskId, nextAttempt);
+        dispatcherService.startTask(taskId, leaseId);
         return getTask(taskId);
     }
 
@@ -138,33 +113,12 @@ public class TaskService {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new NotFoundException("Task not found: " + taskId));
 
-        StateMachine.validateTransition(task.getStatus(), TaskStatus.SUCCEEDED);
-
-        String jsonResult;
-        try {
-            jsonResult = objectMapper.writeValueAsString(
-                    request.result() != null ? request.result() : Collections.emptyMap());
-        } catch (JsonProcessingException e) {
-            throw new ValidationException("Failed to serialize result JSON", List.of(e.getMessage()));
-        }
-
-        int updated = taskRepository.completeTask(taskId, request.leaseId(), jsonResult);
-        if (updated == 0) {
-            throw new LeaseExpiredException("Task lease has expired or invalid lease ID: " + request.leaseId());
-        }
+        dispatcherService.completeTask(taskId, request.leaseId(), request.result());
 
         if (task.getWorkerId() != null) {
             workerRepository.updateCurrentTasks(task.getWorkerId(), -1);
         }
 
-        taskAttemptRepository.findLatestByTaskId(taskId).ifPresent(att -> {
-            att.setStatus("SUCCEEDED");
-            att.setCompletedAt(Instant.now());
-            att.setResult(request.result() != null ? request.result() : Collections.emptyMap());
-            taskAttemptRepository.save(att);
-        });
-
-        log.info("Task {} successfully completed", taskId);
         return getTask(taskId);
     }
 
@@ -173,25 +127,12 @@ public class TaskService {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new NotFoundException("Task not found: " + taskId));
 
-        StateMachine.validateTransition(task.getStatus(), TaskStatus.FAILED);
-
-        int updated = taskRepository.failTask(taskId, request.leaseId(), request.errorMessage());
-        if (updated == 0) {
-            throw new LeaseExpiredException("Task lease has expired or invalid lease ID: " + request.leaseId());
-        }
+        dispatcherService.failTask(taskId, request.leaseId(), request.errorMessage());
 
         if (task.getWorkerId() != null) {
             workerRepository.updateCurrentTasks(task.getWorkerId(), -1);
         }
 
-        taskAttemptRepository.findLatestByTaskId(taskId).ifPresent(att -> {
-            att.setStatus("FAILED");
-            att.setCompletedAt(Instant.now());
-            att.setErrorMessage(request.errorMessage());
-            taskAttemptRepository.save(att);
-        });
-
-        log.info("Task {} failed: {}", taskId, request.errorMessage());
         return getTask(taskId);
     }
 
