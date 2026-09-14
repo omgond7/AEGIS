@@ -89,7 +89,7 @@ public class TaskRepositoryCustomImpl implements TaskRepositoryCustom {
                 WHERE status = 'QUEUED'
                   AND (queued_at IS NULL OR queued_at <= NOW())
                   AND (CAST(? AS TEXT) IS NULL OR type = ANY(?::text[]))
-                ORDER BY priority DESC, queued_at ASC
+                ORDER BY priority DESC, queued_at ASC, created_at ASC
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED
             )
