@@ -74,4 +74,20 @@ class AegisPropertiesTest {
                     assertThat(properties.monitor().workerOfflineThreshold()).isEqualTo(80000L);
                 });
     }
+
+    @Test
+    @DisplayName("Should fail validation when properties are negative or non-positive")
+    void shouldFailValidationOnInvalidValues() {
+        contextRunner
+                .withPropertyValues(
+                        "aegis.scheduler.interval=-100",
+                        "aegis.monitor.interval=1000",
+                        "aegis.monitor.worker-offline-threshold=5000"
+                )
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .hasRootCauseInstanceOf(org.springframework.boot.context.properties.bind.validation.BindValidationException.class);
+                });
+    }
 }

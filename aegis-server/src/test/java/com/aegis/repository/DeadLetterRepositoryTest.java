@@ -181,4 +181,41 @@ class DeadLetterRepositoryTest {
         assertThat(deleted).isEmpty();
         assertThat(deadLetterRepository.countTotal()).isEqualTo(1);
     }
+
+    @Test
+    @DisplayName("Should support keyset pagination across dead letter entries")
+    void shouldSupportKeysetPagination() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+
+        DeadLetterEntry e1 = deadLetterRepository.save(DeadLetterEntry.builder()
+                .taskId(taskId1).workflowId(workflowId1).taskName("t1")
+                .reason("ERR1").totalAttempts(1)
+                .deadLetteredAt(now.minusSeconds(100)).build());
+
+        DeadLetterEntry e2 = deadLetterRepository.save(DeadLetterEntry.builder()
+                .taskId(taskId2).workflowId(workflowId2).taskName("t2")
+                .reason("ERR2").totalAttempts(2)
+                .deadLetteredAt(now.minusSeconds(50)).build());
+
+        DeadLetterEntry e3 = deadLetterRepository.save(DeadLetterEntry.builder()
+                .taskId(taskId1).workflowId(workflowId1).taskName("t3")
+                .reason("ERR3").totalAttempts(3)
+                .deadLetteredAt(now).build());
+
+        // First page of size 2 -> should return e3, e2
+        List<DeadLetterEntry> page1 = deadLetterRepository.findFilteredKeyset(null, null, null, 2);
+        assertThat(page1).hasSize(2);
+        assertThat(page1.get(0).getId()).isEqualTo(e3.getId());
+        assertThat(page1.get(1).getId()).isEqualTo(e2.getId());
+
+        // Second page using last item of page1 as cursor -> should return e1
+        List<DeadLetterEntry> page2 = deadLetterRepository.findFilteredKeyset(
+                null,
+                page1.get(1).getDeadLetteredAt(),
+                page1.get(1).getId(),
+                2
+        );
+        assertThat(page2).hasSize(1);
+        assertThat(page2.get(0).getId()).isEqualTo(e1.getId());
+    }
 }

@@ -33,6 +33,6 @@ public interface WorkerRepository extends CrudRepository<Worker, UUID> {
     int updateStatus(@Param("id") UUID id, @Param("status") String status);
 
     @Modifying
-    @Query("UPDATE workers SET current_tasks = current_tasks + :delta WHERE id = :id")
+    @Query("UPDATE workers SET current_tasks = GREATEST(0, current_tasks + :delta) WHERE id = :id")
     int updateCurrentTasks(@Param("id") UUID id, @Param("delta") int delta);
 }

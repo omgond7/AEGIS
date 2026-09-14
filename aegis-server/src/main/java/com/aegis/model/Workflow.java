@@ -36,5 +36,6 @@ public class Workflow {
     @Column("completed_at")
     private Instant completedAt;
 
-    private int version;
+    @org.springframework.data.annotation.Version
+    private Integer version;
 }

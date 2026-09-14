@@ -78,6 +78,9 @@ public class Task {
     @Column("error_message")
     private String errorMessage;
 
+    @org.springframework.data.annotation.Version
+    private Integer version;
+
     // Transient fields (not in database, populated on read)
     @Transient
     private List<UUID> dependsOn;

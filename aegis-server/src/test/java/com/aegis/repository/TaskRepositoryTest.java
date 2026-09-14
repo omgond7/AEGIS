@@ -67,7 +67,6 @@ class TaskRepositoryTest {
                 .metadata(Map.of())
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
-                .version(1)
                 .build());
         workflowId = workflow.getId();
     }
@@ -321,5 +320,39 @@ class TaskRepositoryTest {
         int cancelled = taskRepository.cancelWorkflowTasks(workflowId);
         assertThat(cancelled).isEqualTo(2);
         assertThat(taskRepository.getQueueDepth()).isEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("Should dead-letter expired task when retry count meets or exceeds max retries")
+    void shouldDeadLetterExpiredLeaseWhenMaxRetriesExceeded() {
+        UUID taskId = UUID.randomUUID();
+        taskRepository.createBatchWithDependencies(
+                List.of(Task.builder()
+                        .id(taskId)
+                        .workflowId(workflowId)
+                        .name("poison-pill-task")
+                        .type(TaskType.STANDARD)
+                        .maxRetries(2)
+                        .build()),
+                Map.of()
+        );
+        taskRepository.enqueueTasks(List.of(taskId));
+        assertThat(taskRepository.claimTask(UUID.randomUUID(), null)).isPresent();
+
+        // Artificially simulate 2 previous retries and expired lease
+        jdbcTemplate.update("""
+            UPDATE tasks
+            SET retry_count = 2,
+                lease_expires_at = NOW() - INTERVAL '10 seconds'
+            WHERE id = ?
+            """, taskId);
+
+        List<Task> reclaimed = taskRepository.reclaimExpiredLeases();
+        assertThat(reclaimed).hasSize(1);
+        assertThat(reclaimed.get(0).getId()).isEqualTo(taskId);
+        assertThat(reclaimed.get(0).getStatus()).isEqualTo(TaskStatus.DEAD_LETTERED);
+        assertThat(reclaimed.get(0).getErrorMessage()).contains("Max retries exceeded");
+        assertThat(reclaimed.get(0).getQueuedAt()).isNull();
+        assertThat(reclaimed.get(0).getRetryCount()).isEqualTo(3);
     }
 }

@@ -75,6 +75,8 @@ public class TaskRepositoryCustomImpl implements TaskRepositoryCustom {
         Timestamp completedAt = rs.getTimestamp("completed_at");
         t.setCompletedAt(completedAt != null ? completedAt.toInstant() : null);
 
+        t.setVersion(rs.getInt("version"));
+
         return t;
     };
 
@@ -116,13 +118,14 @@ public class TaskRepositoryCustomImpl implements TaskRepositoryCustom {
     public List<Task> reclaimExpiredLeases() {
         String sql = """
             UPDATE tasks
-            SET status = 'QUEUED',
+            SET status = CASE WHEN retry_count >= max_retries THEN 'DEAD_LETTERED' ELSE 'QUEUED' END,
                 worker_id = NULL,
                 lease_id = NULL,
                 lease_expires_at = NULL,
                 lease_version = lease_version + 1,
                 retry_count = retry_count + 1,
-                queued_at = NOW(),
+                queued_at = CASE WHEN retry_count >= max_retries THEN NULL ELSE NOW() END,
+                error_message = CASE WHEN retry_count >= max_retries THEN 'Max retries exceeded on lease expiration' ELSE error_message END,
                 updated_at = NOW()
             WHERE status IN ('LEASED', 'RUNNING')
               AND lease_expires_at < NOW()
@@ -138,30 +141,37 @@ public class TaskRepositoryCustomImpl implements TaskRepositoryCustom {
             INSERT INTO tasks (id, workflow_id, name, type, status, priority, payload,
                 max_retries, retry_count, timeout_seconds, heartbeat_timeout_seconds,
                 rate_limit_key, rate_limit_per_second, idempotency_key,
-                created_at, updated_at, lease_version)
-            VALUES (?, ?, ?, ?, 'PENDING', ?, ?::jsonb, ?, 0, ?, ?, ?, ?, ?, NOW(), NOW(), 0)
+                created_at, updated_at, lease_version, version)
+            VALUES (?, ?, ?, ?, 'PENDING', ?, ?::jsonb, ?, 0, ?, ?, ?, ?, ?, NOW(), NOW(), 0, 1)
             """;
 
+        List<Object[]> taskBatchArgs = new ArrayList<>(tasks.size());
         for (Task task : tasks) {
-            String payloadJson = serializeJson(task.getPayload());
             UUID taskId = task.getId() != null ? task.getId() : UUID.randomUUID();
             task.setId(taskId);
-            jdbcTemplate.update(taskSql,
+            task.setVersion(1);
+            taskBatchArgs.add(new Object[]{
                 taskId, task.getWorkflowId(), task.getName(),
-                task.getType().name(), task.getPriority(), payloadJson,
+                task.getType().name(), task.getPriority(), serializeJson(task.getPayload()),
                 task.getMaxRetries() > 0 ? task.getMaxRetries() : 3,
                 task.getTimeoutSeconds() > 0 ? task.getTimeoutSeconds() : 300,
                 task.getHeartbeatTimeoutSeconds() > 0 ? task.getHeartbeatTimeoutSeconds() : 30,
                 task.getRateLimitKey(), task.getRateLimitPerSecond(),
-                task.getIdempotencyKey());
+                task.getIdempotencyKey()
+            });
         }
+        jdbcTemplate.batchUpdate(taskSql, taskBatchArgs);
 
         if (dependencies != null && !dependencies.isEmpty()) {
             String depSql = "INSERT INTO task_dependencies (task_id, depends_on_task_id) VALUES (?, ?)";
+            List<Object[]> depBatchArgs = new ArrayList<>();
             for (var entry : dependencies.entrySet()) {
                 for (UUID depId : entry.getValue()) {
-                    jdbcTemplate.update(depSql, entry.getKey(), depId);
+                    depBatchArgs.add(new Object[]{entry.getKey(), depId});
                 }
+            }
+            if (!depBatchArgs.isEmpty()) {
+                jdbcTemplate.batchUpdate(depSql, depBatchArgs);
             }
         }
     }

@@ -251,5 +251,12 @@ class WorkerRepositoryTest {
 
         refreshed = workerRepository.findById(worker.getId()).orElseThrow();
         assertThat(refreshed.getCurrentTasks()).isEqualTo(1);
+
+        // Attempting to decrement by more than existing tasks floors at 0
+        int clampedDecrement = workerRepository.updateCurrentTasks(worker.getId(), -10);
+        assertThat(clampedDecrement).isEqualTo(1);
+
+        refreshed = workerRepository.findById(worker.getId()).orElseThrow();
+        assertThat(refreshed.getCurrentTasks()).isEqualTo(0);
     }
 }

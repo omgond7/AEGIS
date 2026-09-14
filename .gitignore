@@ -40,6 +40,12 @@ Thumbs.db
 .env
 .env.*.local
 *.log
+*.dump
+*.dumpstream
 
 # Docker
 .docker/
+
+# Editor temporary/history folders
+.history/
+

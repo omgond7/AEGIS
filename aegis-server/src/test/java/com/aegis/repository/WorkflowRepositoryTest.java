@@ -64,7 +64,6 @@ class WorkflowRepositoryTest {
                 .metadata(Map.of("user_id", "12345", "tier", "gold"))
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
-                .version(1)
                 .build();
 
         Workflow saved = workflowRepository.save(workflow);
@@ -96,7 +95,6 @@ class WorkflowRepositoryTest {
                     .metadata(Map.of())
                     .createdAt(Instant.now())
                     .updatedAt(Instant.now())
-                    .version(1)
                     .build());
         }
 
@@ -122,7 +120,6 @@ class WorkflowRepositoryTest {
                 .metadata(Map.of())
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
-                .version(1)
                 .build());
 
         // Happy path: expected status CREATED -> RUNNING
@@ -146,7 +143,6 @@ class WorkflowRepositoryTest {
                 .metadata(Map.of())
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
-                .version(1)
                 .build());
 
         // setStarted
@@ -170,7 +166,6 @@ class WorkflowRepositoryTest {
                 .metadata(Map.of())
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
-                .version(1)
                 .build());
         workflowRepository.setStarted(wf2.getId());
 
@@ -184,9 +179,9 @@ class WorkflowRepositoryTest {
     @Test
     @DisplayName("Should count workflows grouped by status")
     void shouldCountByStatus() {
-        workflowRepository.save(Workflow.builder().name("w1").status(WorkflowStatus.CREATED).metadata(Map.of()).createdAt(Instant.now()).updatedAt(Instant.now()).version(1).build());
-        workflowRepository.save(Workflow.builder().name("w2").status(WorkflowStatus.CREATED).metadata(Map.of()).createdAt(Instant.now()).updatedAt(Instant.now()).version(1).build());
-        workflowRepository.save(Workflow.builder().name("w3").status(WorkflowStatus.RUNNING).metadata(Map.of()).createdAt(Instant.now()).updatedAt(Instant.now()).version(1).build());
+        workflowRepository.save(Workflow.builder().name("w1").status(WorkflowStatus.CREATED).metadata(Map.of()).createdAt(Instant.now()).updatedAt(Instant.now()).build());
+        workflowRepository.save(Workflow.builder().name("w2").status(WorkflowStatus.CREATED).metadata(Map.of()).createdAt(Instant.now()).updatedAt(Instant.now()).build());
+        workflowRepository.save(Workflow.builder().name("w3").status(WorkflowStatus.RUNNING).metadata(Map.of()).createdAt(Instant.now()).updatedAt(Instant.now()).build());
 
         List<Map<String, Object>> counts = workflowRepository.countByStatus();
         assertThat(counts).isNotEmpty();
@@ -216,7 +211,6 @@ class WorkflowRepositoryTest {
                 .metadata(Map.of())
                 .createdAt(Instant.now().minusSeconds(60))
                 .updatedAt(Instant.now())
-                .version(1)
                 .build());
 
         workflowRepository.save(Workflow.builder()
@@ -225,12 +219,41 @@ class WorkflowRepositoryTest {
                 .metadata(Map.of())
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
-                .version(1)
                 .build());
 
         List<Workflow> createdWorkflows = workflowRepository.findByStatus("CREATED");
         assertThat(createdWorkflows).hasSize(2);
         assertThat(createdWorkflows.get(0).getName()).isEqualTo("order-2");
         assertThat(createdWorkflows.get(1).getName()).isEqualTo("order-1");
+    }
+
+    @Test
+    @DisplayName("Should throw OptimisticLockingFailureException when concurrent update occurs")
+    void shouldFailOnOptimisticLockConflict() {
+        Workflow wf = workflowRepository.save(Workflow.builder()
+                .name("concurrent-flow")
+                .status(WorkflowStatus.CREATED)
+                .metadata(Map.of())
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
+                .build());
+
+        assertThat(wf.getVersion()).isEqualTo(0);
+
+        // Fetch two instances of the same workflow
+        Workflow instance1 = workflowRepository.findById(wf.getId()).orElseThrow();
+        Workflow instance2 = workflowRepository.findById(wf.getId()).orElseThrow();
+
+        // Update first instance -> version becomes 1
+        instance1.setDescription("Updated by thread 1");
+        Workflow savedInstance1 = workflowRepository.save(instance1);
+        assertThat(savedInstance1.getVersion()).isEqualTo(1);
+
+        // Attempt to update second instance with stale version 0 -> should fail
+        instance2.setDescription("Updated by thread 2");
+        org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.dao.OptimisticLockingFailureException.class,
+                () -> workflowRepository.save(instance2)
+        );
     }
 }

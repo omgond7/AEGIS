@@ -135,6 +135,7 @@ CREATE TABLE dead_letter_queue (
 
 CREATE INDEX idx_dlq_workflow_id ON dead_letter_queue(workflow_id);
 CREATE INDEX idx_dlq_dead_lettered_at ON dead_letter_queue(dead_lettered_at);
+CREATE INDEX idx_dlq_keyset ON dead_letter_queue(dead_lettered_at DESC, id DESC);
 
 -- ==========================================
 -- WORKERS
@@ -145,7 +146,8 @@ CREATE TABLE workers (
     status              VARCHAR(32) NOT NULL DEFAULT 'ACTIVE'
                         CHECK (status IN ('ACTIVE','DRAINING','OFFLINE')),
     capabilities        JSONB NOT NULL DEFAULT '[]',
-    current_tasks       INTEGER NOT NULL DEFAULT 0,
+    current_tasks       INTEGER NOT NULL DEFAULT 0
+                        CHECK (current_tasks >= 0),
     max_concurrency     INTEGER NOT NULL DEFAULT 5,
     last_heartbeat_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     registered_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
