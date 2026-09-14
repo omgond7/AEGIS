@@ -13,6 +13,7 @@ import com.aegis.exception.ConflictException;
 import com.aegis.exception.LeaseExpiredException;
 import com.aegis.exception.NotFoundException;
 import com.aegis.exception.ValidationException;
+import com.aegis.queue.TaskQueue;
 import com.aegis.model.Task;
 import com.aegis.model.TaskAttempt;
 import com.aegis.model.enums.TaskStatus;
@@ -42,6 +43,7 @@ public class TaskService {
     private final TaskRepository taskRepository;
     private final TaskAttemptRepository taskAttemptRepository;
     private final WorkerRepository workerRepository;
+    private final TaskQueue taskQueue;
     private final ObjectMapper objectMapper;
     private final JdbcTemplate jdbcTemplate;
 
@@ -93,7 +95,7 @@ public class TaskService {
             }
         }
 
-        Optional<Task> claimed = taskRepository.claimTask(request.workerId(), types);
+        Optional<Task> claimed = taskQueue.claim(request.workerId(), types);
         if (claimed.isEmpty()) {
             return Optional.empty();
         }
