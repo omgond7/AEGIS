@@ -77,8 +77,9 @@ public class TaskService {
 
     @Transactional
     public Optional<ClaimTaskResponse> claimTask(ClaimTaskRequest request) {
-        Worker worker = workerRepository.findById(request.workerId())
-                .orElseThrow(() -> new NotFoundException("Worker not found: " + request.workerId()));
+        if (!workerRepository.existsById(request.workerId())) {
+            throw new NotFoundException("Worker not found: " + request.workerId());
+        }
 
         List<TaskType> types = Collections.emptyList();
         if (request.taskTypes() != null && !request.taskTypes().isEmpty()) {

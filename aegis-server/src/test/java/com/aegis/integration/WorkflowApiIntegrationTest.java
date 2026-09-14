@@ -9,7 +9,6 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -187,6 +186,7 @@ class WorkflowApiIntegrationTest extends BaseIntegrationTest {
 
         assertThat(listResp.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(listResp.getBody()).hasSize(2);
+        assertThat(listResp.getBody().stream().map(WorkflowResponse::id).toList()).contains(id1, id2);
 
         ResponseEntity<WorkflowDetailResponse> getResp = restTemplate.getForEntity(
                 baseUrl("/api/v1/workflows/" + id1), WorkflowDetailResponse.class);

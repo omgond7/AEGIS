@@ -12,9 +12,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SuppressWarnings("resource")
 public abstract class BaseIntegrationTest {
 
-    @SuppressWarnings("resource")
     protected static final PostgreSQLContainer<?> postgres;
 
     static {
