@@ -1,5 +1,6 @@
 package com.aegis.dto.request;
 
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -9,14 +10,15 @@ import java.util.Map;
 
 public record CreateTaskRequest(
     @NotBlank @Size(max = 255) String name,
-    String type,
+    @Size(max = 50) String type,
     Map<String, Object> payload,
     List<String> dependsOn,
-    @Min(0) Integer maxRetries,
-    @Min(1) Integer timeoutSeconds,
-    @Min(5) Integer heartbeatTimeoutSeconds,
-    String rateLimitKey,
-    Integer rateLimitPerSecond,
-    String idempotencyKey,
-    Integer priority
+    @Min(0) @Max(100) Integer maxRetries,
+    @Min(1) @Max(86400) Integer timeoutSeconds,
+    @Min(5) @Max(3600) Integer heartbeatTimeoutSeconds,
+    @Size(max = 255) String rateLimitKey,
+    @Min(1) Integer rateLimitPerSecond,
+    @Size(max = 255) String idempotencyKey,
+    @Min(0) @Max(100) Integer priority
 ) {}
+
