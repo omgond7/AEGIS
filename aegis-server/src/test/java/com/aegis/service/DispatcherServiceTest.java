@@ -1,6 +1,5 @@
 package com.aegis.service;
 
-import com.aegis.exception.ConflictException;
 import com.aegis.exception.LeaseExpiredException;
 import com.aegis.exception.NotFoundException;
 import com.aegis.integration.BaseIntegrationTest;

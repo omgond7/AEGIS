@@ -142,7 +142,7 @@ class QueueMetricsIntegrationTest extends BaseIntegrationTest {
         Instant baseTime = Instant.now().minusSeconds(30);
 
         UUID t1 = createQueuedTask(wfId, "task-1", TaskType.STANDARD, 100, baseTime);
-        UUID t2 = createQueuedTask(wfId, "task-2", TaskType.AGENT, 50, baseTime);
+        createQueuedTask(wfId, "task-2", TaskType.AGENT, 50, baseTime);
 
         // Initial check: 2 queued
         QueueMetricsResponse m1 = dispatcherService.getQueueMetrics();
