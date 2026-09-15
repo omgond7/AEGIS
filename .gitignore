@@ -16,6 +16,10 @@ bin/
 *.dylib
 *.test
 *.out
+/worker
+/aegis-worker/worker
+/aegis
+/aegis-cli/aegis
 aegis-worker/vendor/
 aegis-cli/vendor/
 
