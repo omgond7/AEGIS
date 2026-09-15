@@ -32,3 +32,67 @@ type FailTaskRequest struct {
 	LeaseID      string `json:"lease_id"`
 	ErrorMessage string `json:"error_message"`
 }
+
+type CreateTaskRequest struct {
+	Name      string         `json:"name"`
+	Type      string         `json:"type,omitempty"`
+	Priority  int            `json:"priority,omitempty"`
+	Payload   map[string]any `json:"payload,omitempty"`
+	DependsOn []string       `json:"depends_on,omitempty"`
+}
+
+type CreateWorkflowRequest struct {
+	Name     string              `json:"name"`
+	Priority int                 `json:"priority,omitempty"`
+	Metadata map[string]any      `json:"metadata,omitempty"`
+	Tasks    []CreateTaskRequest `json:"tasks"`
+}
+
+type WorkflowResponse struct {
+	ID          string         `json:"id"`
+	Name        string         `json:"name"`
+	Status      string         `json:"status"`
+	TotalTasks  int            `json:"total_tasks"`
+	Metadata    map[string]any `json:"metadata,omitempty"`
+	CreatedAt   string         `json:"created_at"`
+	UpdatedAt   string         `json:"updated_at"`
+	StartedAt   *string        `json:"started_at,omitempty"`
+	CompletedAt *string        `json:"completed_at,omitempty"`
+}
+
+type WorkflowTaskResponse struct {
+	ID           string         `json:"id"`
+	WorkflowID   string         `json:"workflow_id"`
+	Name         string         `json:"name"`
+	Type         string         `json:"type"`
+	Status       string         `json:"status"`
+	Priority     int            `json:"priority"`
+	Payload      map[string]any `json:"payload,omitempty"`
+	Result       map[string]any `json:"result,omitempty"`
+	ErrorMessage string         `json:"error_message,omitempty"`
+	DependsOn    []string       `json:"depends_on,omitempty"`
+	RetryCount   int            `json:"retry_count"`
+	MaxRetries   int            `json:"max_retries"`
+	CreatedAt    string         `json:"created_at"`
+	UpdatedAt    string         `json:"updated_at"`
+	StartedAt    *string        `json:"started_at,omitempty"`
+	CompletedAt  *string        `json:"completed_at,omitempty"`
+}
+
+type WorkflowDetailResponse struct {
+	Workflow         WorkflowResponse       `json:"workflow"`
+	Tasks            []WorkflowTaskResponse `json:"tasks"`
+	TaskStatusCounts map[string]int         `json:"task_status_counts"`
+}
+
+type TaskAttemptResponse struct {
+	ID            string         `json:"id"`
+	TaskID        string         `json:"task_id"`
+	WorkerID      string         `json:"worker_id"`
+	AttemptNumber int            `json:"attempt_number"`
+	Status        string         `json:"status"`
+	StartedAt     string         `json:"started_at"`
+	CompletedAt   *string        `json:"completed_at,omitempty"`
+	Result        map[string]any `json:"result,omitempty"`
+	ErrorMessage  string         `json:"error_message,omitempty"`
+}

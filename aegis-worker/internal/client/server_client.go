@@ -191,3 +191,41 @@ func (c *ServerClient) HeartbeatTask(ctx context.Context, taskID, leaseID string
 	}
 	return &hbResp, nil
 }
+
+// CreateWorkflow submits a new workflow definition to the server.
+func (c *ServerClient) CreateWorkflow(ctx context.Context, req CreateWorkflowRequest) (*WorkflowDetailResponse, error) {
+	var resp WorkflowDetailResponse
+	err := c.doRequest(ctx, http.MethodPost, "/api/v1/workflows", req, &resp)
+	if err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+// StartWorkflow transitions a workflow to RUNNING and enqueues root tasks.
+func (c *ServerClient) StartWorkflow(ctx context.Context, workflowID string) error {
+	path := fmt.Sprintf("/api/v1/workflows/%s/start", workflowID)
+	return c.doRequest(ctx, http.MethodPost, path, nil, nil)
+}
+
+// GetWorkflow fetches detailed status and tasks of a workflow.
+func (c *ServerClient) GetWorkflow(ctx context.Context, workflowID string) (*WorkflowDetailResponse, error) {
+	var resp WorkflowDetailResponse
+	path := fmt.Sprintf("/api/v1/workflows/%s", workflowID)
+	err := c.doRequest(ctx, http.MethodGet, path, nil, &resp)
+	if err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+// GetTaskAttempts retrieves all execution attempt records for a given task.
+func (c *ServerClient) GetTaskAttempts(ctx context.Context, taskID string) ([]TaskAttemptResponse, error) {
+	var attempts []TaskAttemptResponse
+	path := fmt.Sprintf("/api/v1/tasks/%s/attempts", taskID)
+	err := c.doRequest(ctx, http.MethodGet, path, nil, &attempts)
+	if err != nil {
+		return nil, err
+	}
+	return attempts, nil
+}
