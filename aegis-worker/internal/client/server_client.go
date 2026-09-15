@@ -41,6 +41,11 @@ func (c *ServerClient) SetWorkerID(id string) {
 	c.workerID = id
 }
 
+// WorkerID returns the registered worker ID.
+func (c *ServerClient) WorkerID() string {
+	return c.workerID
+}
+
 func (c *ServerClient) doRequest(ctx context.Context, method, path string, body any, resp interface{}) error {
 	var reqBody io.Reader
 	if body != nil {
@@ -115,6 +120,16 @@ func (c *ServerClient) Deregister(ctx context.Context) error {
 	}
 	path := fmt.Sprintf("/api/v1/workers/%s", c.workerID)
 	return c.doRequest(ctx, http.MethodDelete, path, nil, nil)
+}
+
+// ListWorkers queries GET /api/v1/workers to retrieve all currently registered workers.
+func (c *ServerClient) ListWorkers(ctx context.Context) ([]model.Worker, error) {
+	var workers []model.Worker
+	err := c.doRequest(ctx, http.MethodGet, "/api/v1/workers", nil, &workers)
+	if err != nil {
+		return nil, err
+	}
+	return workers, nil
 }
 
 func (c *ServerClient) HeartbeatWorker(ctx context.Context) error {

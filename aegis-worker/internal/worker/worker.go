@@ -71,6 +71,19 @@ func (w *Worker) Registry() *executor.Registry {
 	return w.registry
 }
 
+// ID returns the registered worker ID assigned by the server.
+func (w *Worker) ID() string {
+	if w.client == nil {
+		return ""
+	}
+	return w.client.WorkerID()
+}
+
+// Client returns the underlying ServerClient.
+func (w *Worker) Client() *client.ServerClient {
+	return w.client
+}
+
 // Start registers the worker with the central server and initiates background processing.
 func (w *Worker) Start(ctx context.Context) error {
 	w.mu.Lock()
@@ -169,14 +182,25 @@ func (w *Worker) heartbeatLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			err := w.client.HeartbeatWorker(ctx)
+			// Bound each heartbeat request so a stalled network connection does not freeze the loop
+			timeout := w.cfg.HeartbeatInterval
+			if timeout > 10*time.Second {
+				timeout = 10 * time.Second
+			}
+			if timeout < 2*time.Second {
+				timeout = 2 * time.Second
+			}
+			reqCtx, reqCancel := context.WithTimeout(ctx, timeout)
+			err := w.client.HeartbeatWorker(reqCtx)
+			reqCancel()
+
 			if err != nil {
 				if errors.Is(err, context.Canceled) || ctx.Err() != nil {
 					return
 				}
-				w.logger.Error("worker heartbeat failed", "error", err)
+				w.logger.Error("worker heartbeat failed", "error", err, "worker_id", w.client.WorkerID())
 			} else {
-				w.logger.Debug("worker heartbeat successful")
+				w.logger.Debug("worker heartbeat successful", "worker_id", w.client.WorkerID())
 			}
 		}
 	}

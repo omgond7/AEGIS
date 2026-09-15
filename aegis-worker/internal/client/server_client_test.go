@@ -124,3 +124,44 @@ func TestServerClient_StartTask_LeaseExpired(t *testing.T) {
 		t.Fatalf("expected ErrLeaseExpired, got %v", err)
 	}
 }
+
+func TestServerClient_ListWorkers(t *testing.T) {
+	c, server := setupTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/workers" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode([]model.Worker{
+			{ID: "w-1", Name: "worker-1", Status: string(model.WorkerStatusActive)},
+			{ID: "w-2", Name: "worker-2", Status: string(model.WorkerStatusActive)},
+		})
+	})
+	defer server.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	workers, err := c.ListWorkers(ctx)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if len(workers) != 2 {
+		t.Fatalf("expected 2 workers, got %d", len(workers))
+	}
+	if workers[0].ID != "w-1" || workers[1].ID != "w-2" {
+		t.Fatalf("unexpected workers returned: %v", workers)
+	}
+}
+
+func TestServerClient_WorkerID(t *testing.T) {
+	c := NewServerClient("http://localhost:8080", slog.Default())
+	if c.WorkerID() != "" {
+		t.Fatalf("expected empty worker ID, got %s", c.WorkerID())
+	}
+	c.SetWorkerID("w-test-123")
+	if c.WorkerID() != "w-test-123" {
+		t.Fatalf("expected 'w-test-123', got %s", c.WorkerID())
+	}
+}
