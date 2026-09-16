@@ -41,6 +41,13 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(e.getCode(), e.getMessage(), null));
     }
 
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalState(IllegalStateException e) {
+        log.warn("Illegal state exception: {}", e.getMessage());
+        return ResponseEntity.status(409)
+                .body(new ErrorResponse("INVALID_STATE_TRANSITION", e.getMessage(), null));
+    }
+
     @ExceptionHandler(ValidationException.class)
     public ResponseEntity<ErrorResponse> handleValidation(ValidationException e) {
         log.warn("Validation exception: {}", e.getMessage());
