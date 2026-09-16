@@ -32,19 +32,21 @@ public class MonitorEngine {
         markStaleWorkersOffline();
     }
 
-    void reclaimExpiredLeases() {
+    public List<Task> reclaimExpiredLeases() {
         try {
             List<Task> reclaimed = taskRepository.reclaimExpiredLeases();
             for (Task t : reclaimed) {
                 log.info("Reclaimed expired lease: task={} workflow={} worker={}",
                         t.getId(), t.getWorkflowId(), t.getWorkerId());
             }
+            return reclaimed;
         } catch (Exception e) {
             log.error("Failed to reclaim expired leases", e);
+            return List.of();
         }
     }
 
-    void markStaleWorkersOffline() {
+    public int markStaleWorkersOffline() {
         try {
             long thresholdMs = (properties != null && properties.monitor() != null && properties.monitor().workerOfflineThreshold() > 0)
                     ? properties.monitor().workerOfflineThreshold()
@@ -54,8 +56,10 @@ public class MonitorEngine {
             if (count > 0) {
                 log.info("Marked {} stale workers offline", count);
             }
+            return count;
         } catch (Exception e) {
             log.error("Failed to mark stale workers offline", e);
+            return 0;
         }
     }
 }

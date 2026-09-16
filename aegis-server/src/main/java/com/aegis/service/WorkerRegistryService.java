@@ -63,9 +63,24 @@ public class WorkerRegistryService {
 
     @Transactional(readOnly = true)
     public List<WorkerResponse> listWorkers() {
-        return workerRepository.findAllOrdered().stream()
+        return listWorkers(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<WorkerResponse> listWorkers(String status) {
+        List<Worker> workers = (status != null && !status.isBlank())
+                ? workerRepository.findByStatus(status.trim().toUpperCase())
+                : workerRepository.findAllOrdered();
+        return workers.stream()
                 .map(this::toWorkerResponse)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public WorkerResponse getWorker(UUID id) {
+        return workerRepository.findById(id)
+                .map(this::toWorkerResponse)
+                .orElseThrow(() -> new NotFoundException("Worker not found: " + id));
     }
 
     private WorkerResponse toWorkerResponse(Worker worker) {

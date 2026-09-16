@@ -180,4 +180,68 @@ class WorkerControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)));
     }
+
+    @Test
+    @DisplayName("GET /api/v1/workers/{id} should return worker details")
+    void shouldGetWorkerById() throws Exception {
+        MvcResult reg = mockMvc.perform(post("/api/v1/workers/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "worker-lookup", "max_concurrency": 4}
+                    """)).andExpect(status().isCreated()).andReturn();
+
+        String workerId = (String) objectMapper.readValue(reg.getResponse().getContentAsString(), Map.class).get("id");
+
+        mockMvc.perform(get("/api/v1/workers/" + workerId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(workerId))
+                .andExpect(jsonPath("$.name").value("worker-lookup"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.max_concurrency").value(4));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/workers/{id} should return 404 for unknown worker")
+    void shouldReturn404ForUnknownWorker() throws Exception {
+        mockMvc.perform(get("/api/v1/workers/" + UUID.randomUUID()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/workers?status=... should filter workers by status")
+    void shouldFilterWorkersByStatus() throws Exception {
+        MvcResult reg1 = mockMvc.perform(post("/api/v1/workers/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "worker-act", "max_concurrency": 2}
+                    """)).andExpect(status().isCreated()).andReturn();
+
+        String w1Id = (String) objectMapper.readValue(reg1.getResponse().getContentAsString(), Map.class).get("id");
+
+        MvcResult reg2 = mockMvc.perform(post("/api/v1/workers/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "worker-off", "max_concurrency": 2}
+                    """)).andExpect(status().isCreated()).andReturn();
+
+        String w2Id = (String) objectMapper.readValue(reg2.getResponse().getContentAsString(), Map.class).get("id");
+
+        // Manually update w2 to OFFLINE in DB
+        jdbcTemplate.update("UPDATE workers SET status = 'OFFLINE' WHERE id = ?::uuid", w2Id);
+
+        // Filter status=OFFLINE
+        mockMvc.perform(get("/api/v1/workers").param("status", "OFFLINE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(w2Id))
+                .andExpect(jsonPath("$[0].status").value("OFFLINE"));
+
+        // Filter status=ACTIVE
+        mockMvc.perform(get("/api/v1/workers").param("status", "ACTIVE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(w1Id))
+                .andExpect(jsonPath("$[0].status").value("ACTIVE"));
+    }
 }

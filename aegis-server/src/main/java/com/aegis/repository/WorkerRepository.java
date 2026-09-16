@@ -18,7 +18,7 @@ public interface WorkerRepository extends CrudRepository<Worker, UUID> {
     List<Worker> findAllOrdered();
 
     @Modifying
-    @Query("UPDATE workers SET last_heartbeat_at = NOW() WHERE id = :id")
+    @Query("UPDATE workers SET last_heartbeat_at = NOW(), status = CASE WHEN status = 'OFFLINE' THEN 'ACTIVE' ELSE status END WHERE id = :id")
     int heartbeat(@Param("id") UUID id);
 
     @Modifying

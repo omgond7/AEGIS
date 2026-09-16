@@ -36,7 +36,12 @@ public class WorkerController {
     }
 
     @GetMapping
-    public ResponseEntity<List<WorkerResponse>> listWorkers() {
-        return ResponseEntity.ok(workerRegistryService.listWorkers());
+    public ResponseEntity<List<WorkerResponse>> listWorkers(@RequestParam(required = false) String status) {
+        return ResponseEntity.ok(workerRegistryService.listWorkers(status));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<WorkerResponse> getWorker(@PathVariable UUID id) {
+        return ResponseEntity.ok(workerRegistryService.getWorker(id));
     }
 }
