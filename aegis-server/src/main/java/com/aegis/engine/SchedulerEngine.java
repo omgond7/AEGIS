@@ -29,6 +29,7 @@ public class SchedulerEngine {
     private final WorkflowRepository workflowRepository;
     private final TaskRepository taskRepository;
     private final DependencyResolver dependencyResolver;
+    private final WorkflowStateAggregator workflowStateAggregator;
 
     @Scheduled(fixedDelayString = "${aegis.scheduler.interval:5000}")
     public void tick() {
@@ -84,47 +85,8 @@ public class SchedulerEngine {
         if (workflowId == null) {
             return false;
         }
-        try {
-            List<Map<String, Object>> countRows = taskRepository.countByStatusForWorkflow(workflowId);
-            if (countRows.isEmpty()) {
-                return false;
-            }
-
-            int totalTasks = 0;
-            int succeededTasks = 0;
-            int deadLetteredTasks = 0;
-
-            for (Map<String, Object> row : countRows) {
-                String status = String.valueOf(row.get("status"));
-                Number cnt = (Number) row.get("cnt");
-                int count = cnt != null ? cnt.intValue() : 0;
-                totalTasks += count;
-
-                if ("SUCCEEDED".equalsIgnoreCase(status)) {
-                    succeededTasks += count;
-                } else if ("DEAD_LETTERED".equalsIgnoreCase(status)) {
-                    deadLetteredTasks += count;
-                }
-            }
-
-            if (deadLetteredTasks > 0) {
-                int updated = workflowRepository.setFailed(workflowId);
-                if (updated > 0) {
-                    log.info("Workflow {} marked as FAILED due to dead-lettered tasks", workflowId);
-                    return true;
-                }
-            } else if (totalTasks > 0 && succeededTasks == totalTasks) {
-                int updated = workflowRepository.setCompleted(workflowId);
-                if (updated > 0) {
-                    log.info("Workflow {} marked as COMPLETED (all {} tasks succeeded)", workflowId, totalTasks);
-                    return true;
-                }
-            }
-
-            return false;
-        } catch (Exception e) {
-            log.error("Failed to evaluate completion for workflow {}", workflowId, e);
-            return false;
-        }
+        return workflowStateAggregator.evaluateWorkflowCompletion(workflowId)
+                .map(s -> s.isTerminal())
+                .orElse(false);
     }
 }

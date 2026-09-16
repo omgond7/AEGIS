@@ -33,12 +33,14 @@ class SchedulerEngineTest {
     private TaskRepository taskRepository;
 
     private DependencyResolver dependencyResolver;
+    private WorkflowStateAggregator workflowStateAggregator;
     private SchedulerEngine schedulerEngine;
 
     @BeforeEach
     void setUp() {
         dependencyResolver = new DependencyResolver(taskRepository);
-        schedulerEngine = new SchedulerEngine(workflowRepository, taskRepository, dependencyResolver);
+        workflowStateAggregator = new WorkflowStateAggregator(workflowRepository, taskRepository);
+        schedulerEngine = new SchedulerEngine(workflowRepository, taskRepository, dependencyResolver, workflowStateAggregator);
     }
 
     @Test
