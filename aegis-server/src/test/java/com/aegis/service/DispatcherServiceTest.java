@@ -30,6 +30,9 @@ class DispatcherServiceTest extends BaseIntegrationTest {
     @Autowired
     private TaskAttemptRepository taskAttemptRepository;
 
+    @Autowired
+    private com.aegis.repository.DeadLetterRepository deadLetterRepository;
+
     private UUID createWorkflow() {
         UUID wfId = UUID.randomUUID();
         jdbcTemplate.update("""
@@ -40,12 +43,17 @@ class DispatcherServiceTest extends BaseIntegrationTest {
     }
 
     private Task createQueuedTask(UUID wfId, TaskType type) {
+        return createQueuedTask(wfId, type, 3, 0);
+    }
+
+    private Task createQueuedTask(UUID wfId, TaskType type, int maxRetries, int retryCount) {
         UUID taskId = UUID.randomUUID();
         jdbcTemplate.update("""
             INSERT INTO tasks (id, workflow_id, name, type, status, priority, max_retries, retry_count,
-                               timeout_seconds, heartbeat_timeout_seconds, queued_at, created_at, updated_at)
-            VALUES (?, ?, ?, ?, 'QUEUED', 10, 3, 0, 300, 30, NOW(), NOW(), NOW())
-            """, taskId, wfId, "test-" + type.name().toLowerCase(), type.name());
+                               retry_backoff_base_seconds, timeout_seconds, heartbeat_timeout_seconds,
+                               queued_at, created_at, updated_at)
+            VALUES (?, ?, ?, ?, 'QUEUED', 10, ?, ?, 2, 300, 30, NOW(), NOW(), NOW())
+            """, taskId, wfId, "test-" + type.name().toLowerCase(), type.name(), maxRetries, retryCount);
         return taskRepository.findById(taskId).orElseThrow();
     }
 
@@ -181,26 +189,67 @@ class DispatcherServiceTest extends BaseIntegrationTest {
     }
 
     @Test
-    @DisplayName("failTask transitions task to FAILED and updates latest attempt record with error")
-    void shouldFailTaskAndAuditAttempt() {
+    @DisplayName("failTask re-queues task with backoff delay when retries remain")
+    void shouldRetryAndRequeueTaskWhenRetriesRemain() {
         UUID wfId = createWorkflow();
-        createQueuedTask(wfId, TaskType.STANDARD);
+        createQueuedTask(wfId, TaskType.STANDARD, 3, 0);
 
         UUID workerId = UUID.randomUUID();
         Task claimed = dispatcherService.claimTask(workerId).orElseThrow();
         dispatcherService.startTask(claimed.getId(), claimed.getLeaseId());
 
+        Instant beforeFail = Instant.now();
         dispatcherService.failTask(claimed.getId(), claimed.getLeaseId(), "Socket timeout after 30000ms");
 
-        Task failed = taskRepository.findById(claimed.getId()).orElseThrow();
-        assertThat(failed.getStatus()).isEqualTo(TaskStatus.FAILED);
-        assertThat(failed.getErrorMessage()).isEqualTo("Socket timeout after 30000ms");
+        Task retried = taskRepository.findById(claimed.getId()).orElseThrow();
+        assertThat(retried.getStatus()).isEqualTo(TaskStatus.QUEUED);
+        assertThat(retried.getRetryCount()).isEqualTo(1);
+        assertThat(retried.getQueuedAt()).isAfter(beforeFail);
+        assertThat(retried.getWorkerId()).isNull();
+        assertThat(retried.getLeaseId()).isNull();
+        assertThat(retried.getErrorMessage()).isEqualTo("Socket timeout after 30000ms");
 
         Optional<TaskAttempt> latestAttempt = taskAttemptRepository.findLatestByTaskId(claimed.getId());
         assertThat(latestAttempt).isPresent();
         assertThat(latestAttempt.get().getStatus()).isEqualTo("FAILED");
         assertThat(latestAttempt.get().getCompletedAt()).isNotNull();
         assertThat(latestAttempt.get().getErrorMessage()).isEqualTo("Socket timeout after 30000ms");
+    }
+
+    @Test
+    @DisplayName("failTask transitions task to DEAD_LETTERED and inserts DLQ record when retries exhausted")
+    void shouldDeadLetterTaskWhenRetriesExhausted() {
+        UUID wfId = createWorkflow();
+        createQueuedTask(wfId, TaskType.STANDARD, 1, 1); // retry_count >= max_retries
+
+        UUID workerId = UUID.randomUUID();
+        Task claimed = dispatcherService.claimTask(workerId).orElseThrow();
+        dispatcherService.startTask(claimed.getId(), claimed.getLeaseId());
+
+        dispatcherService.failTask(claimed.getId(), claimed.getLeaseId(), "Fatal out-of-memory crash");
+
+        Task deadLettered = taskRepository.findById(claimed.getId()).orElseThrow();
+        assertThat(deadLettered.getStatus()).isEqualTo(TaskStatus.DEAD_LETTERED);
+        assertThat(deadLettered.getRetryCount()).isEqualTo(2);
+        assertThat(deadLettered.getCompletedAt()).isNotNull();
+        assertThat(deadLettered.getWorkerId()).isNull();
+        assertThat(deadLettered.getLeaseId()).isNull();
+        assertThat(deadLettered.getErrorMessage()).isEqualTo("Fatal out-of-memory crash");
+
+        List<com.aegis.model.DeadLetterEntry> dlqEntries = deadLetterRepository.findFiltered(wfId, 10, 0);
+        assertThat(dlqEntries).hasSize(1);
+        com.aegis.model.DeadLetterEntry dlq = dlqEntries.get(0);
+        assertThat(dlq.getTaskId()).isEqualTo(claimed.getId());
+        assertThat(dlq.getWorkflowId()).isEqualTo(wfId);
+        assertThat(dlq.getReason()).isEqualTo("MAX_RETRIES_EXCEEDED");
+        assertThat(dlq.getLastError()).isEqualTo("Fatal out-of-memory crash");
+        assertThat(dlq.getTotalAttempts()).isEqualTo(2);
+
+        Optional<TaskAttempt> latestAttempt = taskAttemptRepository.findLatestByTaskId(claimed.getId());
+        assertThat(latestAttempt).isPresent();
+        assertThat(latestAttempt.get().getStatus()).isEqualTo("FAILED");
+        assertThat(latestAttempt.get().getCompletedAt()).isNotNull();
+        assertThat(latestAttempt.get().getErrorMessage()).isEqualTo("Fatal out-of-memory crash");
     }
 
     @Test

@@ -51,6 +51,7 @@ public class TaskRepositoryCustomImpl implements TaskRepositoryCustom {
         t.setLeaseVersion(rs.getInt("lease_version"));
         t.setMaxRetries(rs.getInt("max_retries"));
         t.setRetryCount(rs.getInt("retry_count"));
+        t.setRetryBackoffBaseSeconds(rs.getInt("retry_backoff_base_seconds"));
         t.setTimeoutSeconds(rs.getInt("timeout_seconds"));
         t.setHeartbeatTimeoutSeconds(rs.getInt("heartbeat_timeout_seconds"));
 
@@ -147,10 +148,10 @@ public class TaskRepositoryCustomImpl implements TaskRepositoryCustom {
     public void createBatchWithDependencies(List<Task> tasks, Map<UUID, List<UUID>> dependencies) {
         String taskSql = """
             INSERT INTO tasks (id, workflow_id, name, type, status, priority, payload,
-                max_retries, retry_count, timeout_seconds, heartbeat_timeout_seconds,
+                max_retries, retry_count, retry_backoff_base_seconds, timeout_seconds, heartbeat_timeout_seconds,
                 rate_limit_key, rate_limit_per_second, idempotency_key,
                 created_at, updated_at, lease_version, version)
-            VALUES (?, ?, ?, ?, 'PENDING', ?, ?::jsonb, ?, 0, ?, ?, ?, ?, ?, NOW(), NOW(), 0, 1)
+            VALUES (?, ?, ?, ?, 'PENDING', ?, ?::jsonb, ?, 0, ?, ?, ?, ?, ?, ?, NOW(), NOW(), 0, 1)
             """;
 
         List<Object[]> taskBatchArgs = new ArrayList<>(tasks.size());
@@ -162,6 +163,7 @@ public class TaskRepositoryCustomImpl implements TaskRepositoryCustom {
                 taskId, task.getWorkflowId(), task.getName(),
                 task.getType().name(), task.getPriority(), serializeJson(task.getPayload()),
                 task.getMaxRetries() > 0 ? task.getMaxRetries() : 3,
+                task.getRetryBackoffBaseSeconds() > 0 ? task.getRetryBackoffBaseSeconds() : 2,
                 task.getTimeoutSeconds() > 0 ? task.getTimeoutSeconds() : 300,
                 task.getHeartbeatTimeoutSeconds() > 0 ? task.getHeartbeatTimeoutSeconds() : 30,
                 task.getRateLimitKey(), task.getRateLimitPerSecond(),

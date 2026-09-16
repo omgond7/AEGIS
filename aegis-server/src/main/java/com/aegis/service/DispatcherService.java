@@ -18,6 +18,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.aegis.engine.RetryPolicy;
+import com.aegis.model.DeadLetterEntry;
+import com.aegis.repository.DeadLetterRepository;
+
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 
@@ -29,6 +34,7 @@ public class DispatcherService {
     private final SkipLockedTaskQueue queue;
     private final TaskRepository taskRepository;
     private final TaskAttemptRepository attemptRepository;
+    private final DeadLetterRepository deadLetterRepository;
     private final ObjectMapper objectMapper;
 
     /**
@@ -121,16 +127,51 @@ public class DispatcherService {
     }
 
     /**
-     * Transitions a running task to FAILED and marks the latest attempt record as FAILED.
+     * Fails an active task. If retries remain, re-queues the task with exponential backoff delay.
+     * If retries are exhausted, transitions the task to DEAD_LETTERED and writes a record to the DLQ.
      */
     @Transactional
     public void failTask(UUID taskId, UUID leaseId, String errorMsg) {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new NotFoundException("Task not found: " + taskId));
 
-        StateMachine.validateTransition(task.getStatus(), TaskStatus.FAILED);
+        if (!task.getStatus().isActive()) {
+            throw new IllegalStateException("Cannot fail task in non-active status: " + task.getStatus());
+        }
 
-        int updated = taskRepository.failTask(taskId, leaseId, errorMsg);
+        boolean shouldRetry = RetryPolicy.shouldRetry(task.getRetryCount(), task.getMaxRetries());
+
+        int updated;
+        if (shouldRetry) {
+            int baseSeconds = task.getRetryBackoffBaseSeconds() > 0
+                    ? task.getRetryBackoffBaseSeconds()
+                    : RetryPolicy.DEFAULT_BASE_SECONDS;
+            Duration backoff = RetryPolicy.calculateBackoff(task.getRetryCount(), baseSeconds);
+            Instant queuedAt = Instant.now().plus(backoff);
+            updated = taskRepository.retryTask(taskId, leaseId, queuedAt, errorMsg);
+            if (updated > 0) {
+                log.info("Task {} failed (attempt {}/{}); re-queued with {} backoff at {}",
+                        taskId, task.getRetryCount() + 1, task.getMaxRetries(), backoff, queuedAt);
+            }
+        } else {
+            updated = taskRepository.deadLetterTask(taskId, leaseId, errorMsg);
+            if (updated > 0) {
+                DeadLetterEntry dlqEntry = DeadLetterEntry.builder()
+                        .taskId(taskId)
+                        .workflowId(task.getWorkflowId())
+                        .taskName(task.getName())
+                        .reason("MAX_RETRIES_EXCEEDED")
+                        .lastError(errorMsg)
+                        .totalAttempts(task.getRetryCount() + 1)
+                        .originalPayload(task.getPayload())
+                        .deadLetteredAt(Instant.now())
+                        .build();
+                deadLetterRepository.save(dlqEntry);
+                log.info("Task {} exceeded max retries ({}/{}); moved to DEAD_LETTERED and DLQ",
+                        taskId, task.getRetryCount() + 1, task.getMaxRetries());
+            }
+        }
+
         if (updated == 0) {
             throw new LeaseExpiredException("Task lease has expired or invalid lease ID: " + leaseId);
         }

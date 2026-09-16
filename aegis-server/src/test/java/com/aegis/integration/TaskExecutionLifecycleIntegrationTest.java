@@ -151,7 +151,8 @@ class TaskExecutionLifecycleIntegrationTest extends BaseIntegrationTest {
                 baseUrl("/api/v1/tasks/" + taskId + "/fail"), new HttpEntity<>(failReq, headers), TaskResponse.class);
 
         assertThat(failResp.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(failResp.getBody().status()).isEqualTo("FAILED");
+        assertThat(failResp.getBody().status()).isEqualTo("QUEUED");
+        assertThat(failResp.getBody().retryCount()).isEqualTo(1);
         assertThat(failResp.getBody().errorMessage()).isEqualTo("NullPointerException in downstream computation");
 
         // Verify attempt record

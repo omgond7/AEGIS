@@ -38,6 +38,8 @@ public class Task {
     private int maxRetries;
     @Column("retry_count")
     private int retryCount;
+    @Column("retry_backoff_base_seconds")
+    private int retryBackoffBaseSeconds;
     @Column("timeout_seconds")
     private int timeoutSeconds;
     @Column("heartbeat_timeout_seconds")

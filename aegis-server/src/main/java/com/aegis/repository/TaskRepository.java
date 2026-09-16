@@ -46,6 +46,37 @@ public interface TaskRepository extends CrudRepository<Task, UUID>, TaskReposito
 
     @Modifying
     @Query("""
+        UPDATE tasks SET
+            status = 'QUEUED',
+            retry_count = retry_count + 1,
+            queued_at = :queuedAt,
+            worker_id = NULL,
+            lease_id = NULL,
+            lease_expires_at = NULL,
+            lease_version = lease_version + 1,
+            error_message = :errorMsg,
+            updated_at = NOW()
+        WHERE id = :id AND lease_id = :leaseId AND status IN ('LEASED', 'RUNNING')
+        """)
+    int retryTask(@Param("id") UUID id, @Param("leaseId") UUID leaseId, @Param("queuedAt") Instant queuedAt, @Param("errorMsg") String errorMsg);
+
+    @Modifying
+    @Query("""
+        UPDATE tasks SET
+            status = 'DEAD_LETTERED',
+            retry_count = retry_count + 1,
+            completed_at = NOW(),
+            worker_id = NULL,
+            lease_id = NULL,
+            lease_expires_at = NULL,
+            error_message = :errorMsg,
+            updated_at = NOW()
+        WHERE id = :id AND lease_id = :leaseId AND status IN ('LEASED', 'RUNNING')
+        """)
+    int deadLetterTask(@Param("id") UUID id, @Param("leaseId") UUID leaseId, @Param("errorMsg") String errorMsg);
+
+    @Modifying
+    @Query("""
         UPDATE tasks SET lease_expires_at = :newExpiry, updated_at = NOW()
         WHERE id = :id AND lease_id = :leaseId AND status IN ('LEASED', 'RUNNING')
         """)
