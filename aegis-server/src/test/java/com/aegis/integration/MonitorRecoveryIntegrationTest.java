@@ -96,7 +96,7 @@ class MonitorRecoveryIntegrationTest extends BaseIntegrationTest {
     @DisplayName("Full recovery scenario: worker crash -> monitor reclaims -> new worker completes")
     void workerCrashMonitorReclaimsNewWorkerCompletes() {
         // 1. Create and start workflow with 1 task
-        UUID workflowId = createAndStartWorkflow("e2e-crash-wf", List.of(
+        createAndStartWorkflow("e2e-crash-wf", List.of(
                 Map.of("name", "crash-task-1", "type", "STANDARD", "priority", 10, "max_retries", 3)
         ));
 
@@ -249,7 +249,7 @@ class MonitorRecoveryIntegrationTest extends BaseIntegrationTest {
     @DisplayName("Repeated worker crashes exceeding retries transitions task to DEAD_LETTERED")
     void crashedWorkerExceedingRetriesTransitionsToDeadLetter() {
         // 1. Create workflow with task having max_retries = 1
-        UUID workflowId = createAndStartWorkflow("dlq-crash-wf", List.of(
+        createAndStartWorkflow("dlq-crash-wf", List.of(
                 Map.of("name", "dlq-task-1", "type", "STANDARD", "priority", 10, "max_retries", 1)
         ));
 
