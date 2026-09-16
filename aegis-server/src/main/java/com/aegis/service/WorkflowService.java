@@ -23,8 +23,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.aegis.engine.DependencyResolver;
-
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -37,7 +35,6 @@ public class WorkflowService {
 
     private final WorkflowRepository workflowRepository;
     private final TaskRepository taskRepository;
-    private final DependencyResolver dependencyResolver;
     private final JdbcTemplate jdbcTemplate;
 
     @Transactional
@@ -199,7 +196,7 @@ public class WorkflowService {
         Workflow workflow = workflowRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Workflow not found: " + id));
 
-        if (workflow.getStatus() == WorkflowStatus.COMPLETED || workflow.getStatus() == WorkflowStatus.CANCELLED) {
+        if (workflow.getStatus().isTerminal()) {
             throw new ConflictException("WORKFLOW_ALREADY_TERMINAL",
                     "Cannot cancel workflow in terminal status: " + workflow.getStatus());
         }
@@ -207,7 +204,7 @@ public class WorkflowService {
         int cancelledTasks = taskRepository.cancelWorkflowTasks(id);
         log.info("Cancelled {} non-terminal tasks for workflow {}", cancelledTasks, id);
 
-        int updated = workflowRepository.updateStatus(id, workflow.getStatus().name(), WorkflowStatus.CANCELLED.name());
+        int updated = workflowRepository.setCancelled(id);
         if (updated == 0) {
             throw new ConflictException("WORKFLOW_UPDATE_FAILED", "Failed to update workflow status to CANCELLED");
         }

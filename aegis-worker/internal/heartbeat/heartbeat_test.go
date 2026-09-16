@@ -16,6 +16,7 @@ import (
 )
 
 func setupTestClient(t *testing.T, handler http.HandlerFunc) (*client.ServerClient, *httptest.Server) {
+	t.Helper()
 	server := httptest.NewServer(handler)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	c := client.NewServerClient(server.URL, logger)

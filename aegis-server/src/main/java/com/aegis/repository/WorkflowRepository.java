@@ -34,6 +34,10 @@ public interface WorkflowRepository extends CrudRepository<Workflow, UUID> {
     @Query("UPDATE workflows SET status = 'FAILED', completed_at = NOW(), updated_at = NOW(), version = version + 1 WHERE id = :id AND status = 'RUNNING'")
     int setFailed(@Param("id") UUID id);
 
+    @Modifying
+    @Query("UPDATE workflows SET status = 'CANCELLED', completed_at = NOW(), updated_at = NOW(), version = version + 1 WHERE id = :id AND status NOT IN ('COMPLETED', 'FAILED', 'CANCELLED')")
+    int setCancelled(@Param("id") UUID id);
+
     @Query(value = "SELECT status, COUNT(*) as cnt FROM workflows GROUP BY status", rowMapperClass = org.springframework.jdbc.core.ColumnMapRowMapper.class)
     List<Map<String, Object>> countByStatus();
 

@@ -92,7 +92,7 @@ public interface TaskRepository extends CrudRepository<Task, UUID>, TaskReposito
 
     @Modifying
     @Query("""
-        UPDATE tasks SET status = 'CANCELLED', updated_at = NOW()
+        UPDATE tasks SET status = 'CANCELLED', completed_at = NOW(), updated_at = NOW()
         WHERE workflow_id = :workflowId
           AND status NOT IN ('SUCCEEDED', 'FAILED', 'TIMED_OUT', 'DEAD_LETTERED', 'CANCELLED')
         """)

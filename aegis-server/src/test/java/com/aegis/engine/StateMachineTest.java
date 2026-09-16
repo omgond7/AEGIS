@@ -21,10 +21,12 @@ class StateMachineTest {
         "QUEUED, CANCELLED",
         "LEASED, RUNNING",
         "LEASED, QUEUED",
+        "LEASED, CANCELLED",
         "RUNNING, SUCCEEDED",
         "RUNNING, FAILED",
         "RUNNING, TIMED_OUT",
         "RUNNING, QUEUED",
+        "RUNNING, CANCELLED",
         "FAILED, QUEUED",
         "FAILED, DEAD_LETTERED",
         "TIMED_OUT, QUEUED",
@@ -119,9 +121,9 @@ class StateMachineTest {
         assertThat(StateMachine.validTransitionsFrom(TaskStatus.QUEUED))
                 .containsExactlyInAnyOrder(TaskStatus.LEASED, TaskStatus.CANCELLED);
         assertThat(StateMachine.validTransitionsFrom(TaskStatus.LEASED))
-                .containsExactlyInAnyOrder(TaskStatus.RUNNING, TaskStatus.QUEUED);
+                .containsExactlyInAnyOrder(TaskStatus.RUNNING, TaskStatus.QUEUED, TaskStatus.CANCELLED);
         assertThat(StateMachine.validTransitionsFrom(TaskStatus.RUNNING))
-                .containsExactlyInAnyOrder(TaskStatus.SUCCEEDED, TaskStatus.FAILED, TaskStatus.TIMED_OUT, TaskStatus.QUEUED);
+                .containsExactlyInAnyOrder(TaskStatus.SUCCEEDED, TaskStatus.FAILED, TaskStatus.TIMED_OUT, TaskStatus.QUEUED, TaskStatus.CANCELLED);
         assertThat(StateMachine.validTransitionsFrom(TaskStatus.FAILED))
                 .containsExactlyInAnyOrder(TaskStatus.QUEUED, TaskStatus.DEAD_LETTERED);
         assertThat(StateMachine.validTransitionsFrom(TaskStatus.TIMED_OUT))

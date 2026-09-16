@@ -19,8 +19,8 @@ public final class StateMachine {
     private static final Map<TaskStatus, Set<TaskStatus>> VALID_TRANSITIONS = Map.of(
         TaskStatus.PENDING,       Set.of(TaskStatus.QUEUED, TaskStatus.CANCELLED),
         TaskStatus.QUEUED,        Set.of(TaskStatus.LEASED, TaskStatus.CANCELLED),
-        TaskStatus.LEASED,        Set.of(TaskStatus.RUNNING, TaskStatus.QUEUED),  // QUEUED = lease expiry recovery
-        TaskStatus.RUNNING,       Set.of(TaskStatus.SUCCEEDED, TaskStatus.FAILED, TaskStatus.TIMED_OUT, TaskStatus.QUEUED),
+        TaskStatus.LEASED,        Set.of(TaskStatus.RUNNING, TaskStatus.QUEUED, TaskStatus.CANCELLED),  // QUEUED = lease expiry recovery, CANCELLED = workflow cancel
+        TaskStatus.RUNNING,       Set.of(TaskStatus.SUCCEEDED, TaskStatus.FAILED, TaskStatus.TIMED_OUT, TaskStatus.QUEUED, TaskStatus.CANCELLED),
         TaskStatus.FAILED,        Set.of(TaskStatus.QUEUED, TaskStatus.DEAD_LETTERED),  // QUEUED = retry
         TaskStatus.TIMED_OUT,     Set.of(TaskStatus.QUEUED, TaskStatus.DEAD_LETTERED),  // QUEUED = retry
         TaskStatus.SUCCEEDED,     Collections.emptySet(),
