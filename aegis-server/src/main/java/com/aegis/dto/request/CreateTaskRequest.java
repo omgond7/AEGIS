@@ -20,5 +20,17 @@ public record CreateTaskRequest(
     @Min(1) Integer rateLimitPerSecond,
     @Size(max = 255) String idempotencyKey,
     @Min(0) @Max(100) Integer priority
-) {}
+) {
+    public CreateTaskRequest(String name) {
+        this(name, "STANDARD", null, null, null, null, null, null, null, null, 0);
+    }
+
+    public CreateTaskRequest(String name, List<String> dependsOn) {
+        this(name, "STANDARD", null, dependsOn, null, null, null, null, null, null, 0);
+    }
+
+    public CreateTaskRequest(String name, String type, Integer priority, List<String> dependsOn) {
+        this(name, type, null, dependsOn, null, null, null, null, null, null, priority);
+    }
+}
 

@@ -186,19 +186,20 @@ public final class DagValidator {
     /**
      * Finds all root tasks (tasks with no prerequisites/dependencies) in the graph.
      *
-     * @param taskNames the list of task names in the workflow
-     * @param deps      map where key is task name and value is the list of tasks it depends on
-     * @return list of root task names preserving the original order in taskNames
+     * @param tasks the list of tasks (e.g. task names or task IDs) in the workflow
+     * @param deps  map where key is task and value is the list of tasks it depends on
+     * @param <T>   type of the task identifier
+     * @return list of root tasks preserving the original order in tasks
      */
-    public static List<String> findRootTasks(List<String> taskNames, Map<String, List<String>> deps) {
-        if (taskNames == null || taskNames.isEmpty()) {
+    public static <T> List<T> findRootTasks(List<T> tasks, Map<T, List<T>> deps) {
+        if (tasks == null || tasks.isEmpty()) {
             return Collections.emptyList();
         }
 
-        List<String> roots = new ArrayList<>();
-        for (String name : taskNames) {
-            if (deps == null || deps.get(name) == null || deps.get(name).isEmpty()) {
-                roots.add(name);
+        List<T> roots = new ArrayList<>();
+        for (T task : tasks) {
+            if (deps == null || deps.get(task) == null || deps.get(task).isEmpty()) {
+                roots.add(task);
             }
         }
         return roots;

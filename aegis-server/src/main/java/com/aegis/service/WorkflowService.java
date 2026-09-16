@@ -174,9 +174,15 @@ public class WorkflowService {
                     "Workflow could not be started because its status is not CREATED");
         }
 
-        List<Task> readyTasks = dependencyResolver.findReadyTasks(id);
-        if (!readyTasks.isEmpty()) {
-            List<UUID> rootTaskIds = readyTasks.stream().map(Task::getId).toList();
+        List<Task> tasks = taskRepository.findByWorkflowId(id);
+        Map<UUID, List<UUID>> depMap = fetchTaskDependencyIdsMap(id);
+        List<UUID> orderedTaskIds = tasks.stream()
+                .sorted(Comparator.comparingInt(Task::getPriority).reversed())
+                .map(Task::getId)
+                .toList();
+
+        List<UUID> rootTaskIds = DagValidator.findRootTasks(orderedTaskIds, depMap);
+        if (!rootTaskIds.isEmpty()) {
             taskRepository.enqueueTasks(rootTaskIds);
             log.info("Enqueued {} root tasks for workflow {}", rootTaskIds.size(), id);
         }
@@ -268,6 +274,22 @@ public class WorkflowService {
             UUID taskId = (UUID) rs.getObject("task_id");
             String depName = rs.getString("dep_name");
             result.computeIfAbsent(taskId, k -> new ArrayList<>()).add(depName);
+        }, workflowId);
+        return result;
+    }
+
+    private Map<UUID, List<UUID>> fetchTaskDependencyIdsMap(UUID workflowId) {
+        String sql = """
+            SELECT td.task_id, td.depends_on_task_id
+            FROM task_dependencies td
+            JOIN tasks t ON td.task_id = t.id
+            WHERE t.workflow_id = ?
+            """;
+        Map<UUID, List<UUID>> result = new HashMap<>();
+        jdbcTemplate.query(sql, rs -> {
+            UUID taskId = (UUID) rs.getObject("task_id");
+            UUID dependsOnTaskId = (UUID) rs.getObject("depends_on_task_id");
+            result.computeIfAbsent(taskId, k -> new ArrayList<>()).add(dependsOnTaskId);
         }, workflowId);
         return result;
     }
