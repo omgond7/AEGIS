@@ -61,8 +61,24 @@ public interface TaskRepository extends CrudRepository<Task, UUID>, TaskReposito
               WHERE td.task_id = t.id
                 AND dep.status != 'SUCCEEDED'
           )
+        ORDER BY t.priority DESC, t.created_at ASC
         """)
     List<Task> findReadyTasks(@Param("workflowId") UUID workflowId);
+
+    @Query("""
+        SELECT t.* FROM tasks t
+        JOIN workflows w ON t.workflow_id = w.id
+        WHERE w.status = 'RUNNING'
+          AND t.status = 'PENDING'
+          AND NOT EXISTS (
+              SELECT 1 FROM task_dependencies td
+              JOIN tasks dep ON td.depends_on_task_id = dep.id
+              WHERE td.task_id = t.id
+                AND dep.status != 'SUCCEEDED'
+          )
+        ORDER BY t.priority DESC, t.created_at ASC
+        """)
+    List<Task> findAllReadyTasks();
 
     @Modifying
     @Query("UPDATE tasks SET status = 'QUEUED', queued_at = NOW(), updated_at = NOW() WHERE id IN (:taskIds) AND status = 'PENDING'")

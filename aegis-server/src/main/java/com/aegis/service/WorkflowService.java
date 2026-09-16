@@ -23,6 +23,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.aegis.engine.DependencyResolver;
+
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -35,6 +37,7 @@ public class WorkflowService {
 
     private final WorkflowRepository workflowRepository;
     private final TaskRepository taskRepository;
+    private final DependencyResolver dependencyResolver;
     private final JdbcTemplate jdbcTemplate;
 
     @Transactional
@@ -171,7 +174,7 @@ public class WorkflowService {
                     "Workflow could not be started because its status is not CREATED");
         }
 
-        List<Task> readyTasks = taskRepository.findReadyTasks(id);
+        List<Task> readyTasks = dependencyResolver.findReadyTasks(id);
         if (!readyTasks.isEmpty()) {
             List<UUID> rootTaskIds = readyTasks.stream().map(Task::getId).toList();
             taskRepository.enqueueTasks(rootTaskIds);
