@@ -5,6 +5,7 @@ import com.aegis.dto.request.CreateWorkflowRequest;
 import com.aegis.dto.response.TaskResponse;
 import com.aegis.dto.response.WorkflowDetailResponse;
 import com.aegis.dto.response.WorkflowResponse;
+import com.aegis.engine.DagValidator;
 import com.aegis.exception.ConflictException;
 import com.aegis.exception.NotFoundException;
 import com.aegis.exception.ValidationException;
@@ -210,71 +211,34 @@ public class WorkflowService {
     }
 
     private void validateWorkflowRequest(CreateWorkflowRequest request) {
-        Set<String> taskNames = new HashSet<>();
-        List<String> duplicateNames = new ArrayList<>();
-        for (CreateTaskRequest taskReq : request.tasks()) {
-            if (!taskNames.add(taskReq.name())) {
-                duplicateNames.add(taskReq.name());
-            }
-        }
-        if (!duplicateNames.isEmpty()) {
-            throw new ValidationException(
-                    "Task names must be unique within workflow",
-                    duplicateNames.stream().map(n -> "Duplicate task name: " + n).toList()
-            );
+        if (request.tasks() == null || request.tasks().isEmpty()) {
+            throw new ValidationException("Workflow must contain at least one task");
         }
 
-        List<String> depErrors = new ArrayList<>();
+        List<String> taskNames = request.tasks().stream()
+                .map(CreateTaskRequest::name)
+                .toList();
+
+        Map<String, List<String>> deps = new HashMap<>();
         for (CreateTaskRequest taskReq : request.tasks()) {
-            if (taskReq.dependsOn() != null) {
-                for (String dep : taskReq.dependsOn()) {
-                    if (dep.equals(taskReq.name())) {
-                        depErrors.add("Task '" + taskReq.name() + "' cannot depend on itself");
-                    } else if (!taskNames.contains(dep)) {
-                        depErrors.add("Task '" + taskReq.name() + "' depends on unknown task '" + dep + "'");
-                    }
-                }
+            if (taskReq.dependsOn() != null && !taskReq.dependsOn().isEmpty()) {
+                deps.put(taskReq.name(), taskReq.dependsOn());
             }
-        }
-        if (!depErrors.isEmpty()) {
-            throw new ValidationException("Invalid task dependency", depErrors);
         }
 
-        // DAG Cycle validation via Kahn's algorithm
-        Map<String, Integer> inDegree = new HashMap<>();
-        Map<String, List<String>> adj = new HashMap<>();
-        for (CreateTaskRequest t : request.tasks()) {
-            inDegree.put(t.name(), 0);
-            adj.put(t.name(), new ArrayList<>());
-        }
-        for (CreateTaskRequest t : request.tasks()) {
-            if (t.dependsOn() != null) {
-                for (String dep : t.dependsOn()) {
-                    adj.get(dep).add(t.name());
-                    inDegree.put(t.name(), inDegree.get(t.name()) + 1);
-                }
+        try {
+            DagValidator.validate(taskNames, deps);
+        } catch (ValidationException e) {
+            if (e.getMessage() != null && e.getMessage().startsWith("Circular dependency detected")) {
+                throw new ValidationException("Workflow contains circular dependencies", e.getErrors());
             }
-        }
-        Queue<String> queue = new ArrayDeque<>();
-        for (var entry : inDegree.entrySet()) {
-            if (entry.getValue() == 0) {
-                queue.add(entry.getKey());
+            if (e.getMessage() != null && (e.getMessage().contains("cannot depend on itself") || e.getMessage().contains("depends on unknown task"))) {
+                throw new ValidationException("Invalid task dependency", e.getErrors());
             }
-        }
-        int visited = 0;
-        while (!queue.isEmpty()) {
-            String curr = queue.poll();
-            visited++;
-            for (String neighbor : adj.get(curr)) {
-                int newDeg = inDegree.get(neighbor) - 1;
-                inDegree.put(neighbor, newDeg);
-                if (newDeg == 0) {
-                    queue.add(neighbor);
-                }
+            if (e.getMessage() != null && e.getMessage().startsWith("Duplicate task name")) {
+                throw new ValidationException("Task names must be unique within workflow", e.getErrors());
             }
-        }
-        if (visited != request.tasks().size()) {
-            throw new ValidationException("Workflow contains circular dependencies");
+            throw e;
         }
     }
 
