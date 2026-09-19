@@ -170,4 +170,17 @@ class DeadLetterControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
+
+    @Test
+    @DisplayName("POST /api/v1/dlq/{id}/retry alias should retry task successfully")
+    void shouldRetryDeadLetterViaDlqAlias() throws Exception {
+        UUID wfId = UUID.randomUUID();
+        UUID dlqId = seedDeadLetterTask(wfId, "retry-task-alias", "FAILURE");
+
+        mockMvc.perform(post("/api/v1/dlq/" + dlqId + "/retry")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("QUEUED"))
+                .andExpect(jsonPath("$.retry_count").value(0));
+    }
 }

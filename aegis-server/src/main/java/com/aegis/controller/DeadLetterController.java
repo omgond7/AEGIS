@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/dead-letter")
+@RequestMapping({"/api/v1/dead-letter", "/api/v1/dlq"})
 @RequiredArgsConstructor
 public class DeadLetterController {
 
