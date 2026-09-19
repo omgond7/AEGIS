@@ -102,8 +102,10 @@ public class TaskService {
         }
 
         Task task = claimed.get();
-        workerRepository.updateCurrentTasks(request.workerId(), 1);
-        log.info("Worker {} claimed task {} (lease: {})", request.workerId(), task.getId(), task.getLeaseId());
+        if (task.getStatus() == TaskStatus.LEASED) {
+            workerRepository.updateCurrentTasks(request.workerId(), 1);
+        }
+        log.info("Worker {} claimed task {} (status: {}, lease: {})", request.workerId(), task.getId(), task.getStatus(), task.getLeaseId());
 
         return Optional.of(toClaimTaskResponse(task));
     }

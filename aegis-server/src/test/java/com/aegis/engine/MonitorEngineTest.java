@@ -6,6 +6,7 @@ import com.aegis.model.Task;
 import com.aegis.model.TaskAttempt;
 import com.aegis.model.enums.TaskStatus;
 import com.aegis.repository.DeadLetterRepository;
+import com.aegis.repository.IdempotencyRepository;
 import com.aegis.repository.TaskAttemptRepository;
 import com.aegis.repository.TaskRepository;
 import com.aegis.repository.WorkerRepository;
@@ -44,6 +45,9 @@ class MonitorEngineTest {
     @Mock
     private DeadLetterRepository deadLetterRepository;
 
+    @Mock
+    private IdempotencyRepository idempotencyRepository;
+
     private AegisProperties properties;
     private MonitorEngine monitorEngine;
 
@@ -53,7 +57,7 @@ class MonitorEngineTest {
                 new AegisProperties.SchedulerProperties(5000L),
                 new AegisProperties.MonitorProperties(10000L, 45000L)
         );
-        monitorEngine = new MonitorEngine(taskRepository, workerRepository, taskAttemptRepository, deadLetterRepository, properties);
+        monitorEngine = new MonitorEngine(taskRepository, workerRepository, taskAttemptRepository, deadLetterRepository, idempotencyRepository, properties);
     }
 
     @Test
@@ -73,6 +77,7 @@ class MonitorEngineTest {
         when(taskRepository.timeoutRunningTasks()).thenReturn(Collections.emptyList());
         when(taskRepository.findTimedOutTasks()).thenReturn(Collections.emptyList());
         when(workerRepository.markStaleOffline(45000L)).thenReturn(2);
+        when(idempotencyRepository.deleteExpired()).thenReturn(1);
 
         assertDoesNotThrow(() -> monitorEngine.tick());
 
@@ -80,6 +85,7 @@ class MonitorEngineTest {
         verify(taskRepository, times(1)).timeoutRunningTasks();
         verify(taskRepository, times(1)).findTimedOutTasks();
         verify(workerRepository, times(1)).markStaleOffline(45000L);
+        verify(idempotencyRepository, times(1)).deleteExpired();
     }
 
     @Test
@@ -206,26 +212,40 @@ class MonitorEngineTest {
         when(taskRepository.findTimedOutTasks()).thenReturn(Collections.emptyList());
         when(workerRepository.markStaleOffline(45000L))
                 .thenThrow(new RuntimeException("Worker DB timeout"));
+        when(idempotencyRepository.deleteExpired()).thenReturn(0);
 
         assertDoesNotThrow(() -> monitorEngine.tick());
 
         verify(taskRepository, times(1)).reclaimExpiredLeases();
         verify(taskRepository, times(1)).timeoutRunningTasks();
         verify(workerRepository, times(1)).markStaleOffline(45000L);
+        verify(idempotencyRepository, times(1)).deleteExpired();
     }
 
     @Test
     @DisplayName("tick should use default threshold when monitor properties are null or zero")
     void tickShouldUseDefaultThresholdWhenPropertiesMissing() {
-        MonitorEngine engineWithNullProps = new MonitorEngine(taskRepository, workerRepository, taskAttemptRepository, deadLetterRepository, null);
+        MonitorEngine engineWithNullProps = new MonitorEngine(taskRepository, workerRepository, taskAttemptRepository, deadLetterRepository, idempotencyRepository, null);
 
         when(taskRepository.reclaimExpiredLeases()).thenReturn(Collections.emptyList());
         when(taskRepository.timeoutRunningTasks()).thenReturn(Collections.emptyList());
         when(taskRepository.findTimedOutTasks()).thenReturn(Collections.emptyList());
         when(workerRepository.markStaleOffline(60000L)).thenReturn(0);
+        when(idempotencyRepository.deleteExpired()).thenReturn(0);
 
         assertDoesNotThrow(engineWithNullProps::tick);
 
         verify(workerRepository, times(1)).markStaleOffline(60000L);
+        verify(idempotencyRepository, times(1)).deleteExpired();
+    }
+
+    @Test
+    @DisplayName("cleanupExpiredIdempotencyKeys should call deleteExpired and handle exception gracefully")
+    void cleanupExpiredIdempotencyKeysShouldHandleException() {
+        when(idempotencyRepository.deleteExpired()).thenReturn(5);
+        assertThat(monitorEngine.cleanupExpiredIdempotencyKeys()).isEqualTo(5);
+
+        when(idempotencyRepository.deleteExpired()).thenThrow(new RuntimeException("DB error"));
+        assertThat(monitorEngine.cleanupExpiredIdempotencyKeys()).isEqualTo(0);
     }
 }

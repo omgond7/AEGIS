@@ -5,6 +5,7 @@ import com.aegis.model.Task;
 import com.aegis.model.DeadLetterEntry;
 import com.aegis.model.DeadLetterReasons;
 import com.aegis.repository.DeadLetterRepository;
+import com.aegis.repository.IdempotencyRepository;
 import com.aegis.repository.TaskAttemptRepository;
 import com.aegis.repository.TaskRepository;
 import com.aegis.repository.WorkerRepository;
@@ -20,7 +21,7 @@ import java.util.List;
 
 /**
  * Server-side monitor engine responsible for periodic lease recovery,
- * execution timeout enforcement, and worker health monitoring.
+ * execution timeout enforcement, worker health monitoring, and idempotency key cleanup.
  */
 @Component
 @RequiredArgsConstructor
@@ -32,6 +33,7 @@ public class MonitorEngine {
     private final WorkerRepository workerRepository;
     private final TaskAttemptRepository taskAttemptRepository;
     private final DeadLetterRepository deadLetterRepository;
+    private final IdempotencyRepository idempotencyRepository;
     private final AegisProperties properties;
 
     @Scheduled(fixedDelayString = "${aegis.monitor.interval:10000}")
@@ -40,6 +42,7 @@ public class MonitorEngine {
         timeoutRunningTasks();
         processTimedOutTasks();
         markStaleWorkersOffline();
+        cleanupExpiredIdempotencyKeys();
     }
 
     public List<Task> timeoutRunningTasks() {
@@ -149,6 +152,19 @@ public class MonitorEngine {
             return count;
         } catch (Exception e) {
             log.error("Failed to mark stale workers offline", e);
+            return 0;
+        }
+    }
+
+    public int cleanupExpiredIdempotencyKeys() {
+        try {
+            int count = idempotencyRepository.deleteExpired();
+            if (count > 0) {
+                log.info("Cleaned up {} expired idempotency keys", count);
+            }
+            return count;
+        } catch (Exception e) {
+            log.error("Failed to clean up expired idempotency keys", e);
             return 0;
         }
     }

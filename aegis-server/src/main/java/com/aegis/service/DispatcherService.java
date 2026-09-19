@@ -23,6 +23,8 @@ import com.aegis.model.DeadLetterEntry;
 import com.aegis.model.DeadLetterReasons;
 import com.aegis.repository.DeadLetterRepository;
 
+import com.aegis.model.IdempotencyKey;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -36,20 +38,52 @@ public class DispatcherService {
     private final TaskRepository taskRepository;
     private final TaskAttemptRepository attemptRepository;
     private final DeadLetterRepository deadLetterRepository;
+    private final IdempotencyService idempotencyService;
     private final ObjectMapper objectMapper;
 
     /**
      * Claims a task for the specified worker matching any of the given task types.
+     * If the task has an existing idempotency key with a cached result, completes it immediately.
      */
+    @Transactional
     public Optional<Task> claimTask(UUID workerId, List<TaskType> types) {
-        return queue.claim(workerId, types);
+        Optional<Task> claimed = queue.claim(workerId, types);
+        if (claimed.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Task task = claimed.get();
+        if (task.getIdempotencyKey() != null && !task.getIdempotencyKey().isBlank()) {
+            Optional<IdempotencyKey> existing = idempotencyService.findValidKey(task.getIdempotencyKey());
+            if (existing.isPresent()) {
+                Map<String, Object> cachedResult = existing.get().getResponseData();
+                String jsonResult;
+                try {
+                    jsonResult = objectMapper.writeValueAsString(cachedResult != null ? cachedResult : Collections.emptyMap());
+                } catch (JsonProcessingException e) {
+                    jsonResult = "{}";
+                }
+
+                taskRepository.completeTask(task.getId(), task.getLeaseId(), jsonResult);
+                task.setStatus(TaskStatus.SUCCEEDED);
+                task.setResult(cachedResult);
+                task.setCompletedAt(Instant.now());
+
+                log.info("Task {} claimed with existing idempotency key '{}'; completed immediately with cached result",
+                        task.getId(), task.getIdempotencyKey());
+                return Optional.of(task);
+            }
+        }
+
+        return Optional.of(task);
     }
 
     /**
      * Claims a task for the specified worker of any type.
      */
+    @Transactional
     public Optional<Task> claimTask(UUID workerId) {
-        return queue.claim(workerId);
+        return claimTask(workerId, Collections.emptyList());
     }
 
     /**
@@ -123,6 +157,11 @@ public class DispatcherService {
             att.setResult(result != null ? result : Collections.emptyMap());
             attemptRepository.save(att);
         });
+
+        if (task.getIdempotencyKey() != null && !task.getIdempotencyKey().isBlank()) {
+            idempotencyService.saveKey(task.getIdempotencyKey(), taskId, result != null ? result : Collections.emptyMap(), IdempotencyService.DEFAULT_TTL);
+            log.info("Saved idempotency key '{}' with 24h TTL for completed task {}", task.getIdempotencyKey(), taskId);
+        }
 
         log.info("Task {} successfully completed via dispatcher", taskId);
     }

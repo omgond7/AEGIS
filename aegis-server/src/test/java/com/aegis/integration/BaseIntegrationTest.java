@@ -48,6 +48,7 @@ public abstract class BaseIntegrationTest {
 
     @BeforeEach
     void cleanDatabase() {
+        jdbcTemplate.execute("DELETE FROM idempotency_keys");
         jdbcTemplate.execute("DELETE FROM dead_letter_queue");
         jdbcTemplate.execute("DELETE FROM task_attempts");
         jdbcTemplate.execute("DELETE FROM task_dependencies");
