@@ -7,6 +7,8 @@ import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -84,11 +86,16 @@ class RedisIntegrationTest extends BaseIntegrationTest {
     @Test
     @DisplayName("AC3: Actuator health check shows overall UP and Redis component status UP")
     void healthCheckShowsRedisStatus() {
-        ResponseEntity<Map> response = restTemplate.getForEntity(baseUrl("/actuator/health"), Map.class);
+        ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
+            baseUrl("/actuator/health"),
+            HttpMethod.GET,
+            null,
+            new ParameterizedTypeReference<Map<String, Object>>() {}
+        );
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isNotNull();
 
-        Map<?, ?> body = response.getBody();
+        Map<String, Object> body = response.getBody();
         assertThat(body.get("status")).isEqualTo("UP");
 
         Object componentsObj = body.get("components");

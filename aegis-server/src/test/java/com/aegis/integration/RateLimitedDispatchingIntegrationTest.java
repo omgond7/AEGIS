@@ -20,7 +20,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,9 +29,6 @@ class RateLimitedDispatchingIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private DispatcherService dispatcherService;
-
-    @Autowired
-    private TaskService taskService;
 
     @Autowired
     private TaskRepository taskRepository;
@@ -175,6 +171,10 @@ class RateLimitedDispatchingIntegrationTest extends BaseIntegrationTest {
         // 2. Claim next: task 2 is picked, throttled by rate limit, returned to QUEUED with delay
         Optional<Task> claim2 = dispatcherService.claimTask(workerId, List.of(TaskType.STANDARD));
         assertThat(claim2).isEmpty();
+
+        Task task2InDb = taskRepository.findById(task2.getId()).orElseThrow();
+        assertThat(task2InDb.getStatus()).isEqualTo(TaskStatus.QUEUED);
+        assertThat(task2InDb.getWorkerId()).isNull();
 
         // 3. Claim next: task 3 (unrestricted) is claimed immediately without being blocked!
         Optional<Task> claim3 = dispatcherService.claimTask(workerId, List.of(TaskType.STANDARD));
