@@ -24,5 +24,6 @@ public record ClaimTaskResponse(
     String idempotencyKey,
     Instant createdAt,
     Instant updatedAt,
-    Instant queuedAt
+    Instant queuedAt,
+    Map<String, Object> result
 ) {}

@@ -108,7 +108,41 @@ public class DispatcherService {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new NotFoundException("Task not found: " + taskId));
 
-        StateMachine.validateTransition(task.getStatus(), TaskStatus.RUNNING);
+        if (task.getStatus() == TaskStatus.SUCCEEDED && task.getIdempotencyKey() != null) {
+            log.info("Task {} already succeeded via idempotency key '{}'; skipping start",
+                    taskId, task.getIdempotencyKey());
+            return;
+        }
+
+        if (task.getStatus() != TaskStatus.LEASED) {
+            StateMachine.validateTransition(task.getStatus(), TaskStatus.RUNNING);
+        }
+
+        if (task.getIdempotencyKey() != null && !task.getIdempotencyKey().isBlank()) {
+            Optional<IdempotencyKey> existing = idempotencyService.findValidKey(task.getIdempotencyKey());
+            if (existing.isPresent()) {
+                Map<String, Object> cachedResult = existing.get().getResponseData();
+                String jsonResult;
+                try {
+                    jsonResult = objectMapper.writeValueAsString(cachedResult != null ? cachedResult : Collections.emptyMap());
+                } catch (JsonProcessingException e) {
+                    jsonResult = "{}";
+                }
+
+                int updated = taskRepository.completeTask(task.getId(), leaseId, jsonResult);
+                if (updated == 0) {
+                    throw new LeaseExpiredException("Task lease has expired or invalid lease ID: " + leaseId);
+                }
+
+                task.setStatus(TaskStatus.SUCCEEDED);
+                task.setResult(cachedResult);
+                task.setCompletedAt(Instant.now());
+
+                log.info("Task {} start intercepted with existing idempotency key '{}'; completed immediately with cached result",
+                        taskId, task.getIdempotencyKey());
+                return;
+            }
+        }
 
         int updated = taskRepository.startTask(taskId, leaseId);
         if (updated == 0) {

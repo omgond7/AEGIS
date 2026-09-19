@@ -244,7 +244,8 @@ public class TaskService {
                 task.getIdempotencyKey(),
                 task.getCreatedAt(),
                 task.getUpdatedAt(),
-                task.getQueuedAt()
+                task.getQueuedAt(),
+                task.getResult()
         );
     }
 
