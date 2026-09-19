@@ -145,6 +145,43 @@ public class TaskRepositoryCustomImpl implements TaskRepositoryCustom {
     }
 
     @Override
+    public List<Task> timeoutRunningTasks() {
+        String sql = """
+            WITH to_update AS (
+                SELECT id, worker_id, timeout_seconds FROM tasks
+                WHERE status = 'RUNNING'
+                  AND started_at IS NOT NULL
+                  AND started_at + (timeout_seconds || ' seconds')::INTERVAL < NOW()
+            ),
+            updated AS (
+                UPDATE tasks t
+                SET status = 'TIMED_OUT',
+                    lease_version = t.lease_version + 1,
+                    worker_id = NULL,
+                    lease_id = NULL,
+                    lease_expires_at = NULL,
+                    error_message = 'Task execution timed out after ' || t.timeout_seconds || ' seconds',
+                    completed_at = NOW(),
+                    updated_at = NOW()
+                FROM to_update
+                WHERE t.id = to_update.id
+                RETURNING t.id, t.workflow_id, t.name, t.type, t.status, t.priority,
+                          t.payload, t.result, t.error_message,
+                          to_update.worker_id,
+                          t.lease_id, t.lease_expires_at, t.lease_version,
+                          t.max_retries, t.retry_count, t.retry_backoff_base_seconds,
+                          t.timeout_seconds, t.heartbeat_timeout_seconds,
+                          t.rate_limit_key, t.rate_limit_per_second, t.idempotency_key,
+                          t.created_at, t.updated_at, t.queued_at, t.started_at, t.completed_at,
+                          t.version
+            )
+            SELECT * FROM updated;
+            """;
+
+        return jdbcTemplate.query(sql, taskRowMapper);
+    }
+
+    @Override
     public void createBatchWithDependencies(List<Task> tasks, Map<UUID, List<UUID>> dependencies) {
         String taskSql = """
             INSERT INTO tasks (id, workflow_id, name, type, status, priority, payload,

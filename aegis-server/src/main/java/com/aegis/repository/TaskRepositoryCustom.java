@@ -24,6 +24,13 @@ public interface TaskRepositoryCustom {
     List<Task> reclaimExpiredLeases();
 
     /**
+     * Finds RUNNING tasks exceeding their execution timeout (timeout_seconds)
+     * and updates their status to TIMED_OUT, incrementing lease_version.
+     * Returns the timed-out tasks.
+     */
+    List<Task> timeoutRunningTasks();
+
+    /**
      * Batch-inserts tasks and their dependencies within a transaction.
      */
     void createBatchWithDependencies(List<Task> tasks, Map<UUID, List<UUID>> dependencies);

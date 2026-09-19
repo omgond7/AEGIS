@@ -286,7 +286,8 @@ class TaskControllerTest {
                             {"lease_id": "%s", "error_message": "Network timeout"}
                             """, leaseId)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.status").value("QUEUED"))
+                .andExpect(jsonPath("$.retry_count").value(1))
                 .andExpect(jsonPath("$.error_message").value("Network timeout"));
 
         // Verify attempt updated

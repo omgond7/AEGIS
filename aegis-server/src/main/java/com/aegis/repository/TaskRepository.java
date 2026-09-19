@@ -75,6 +75,41 @@ public interface TaskRepository extends CrudRepository<Task, UUID>, TaskReposito
         """)
     int deadLetterTask(@Param("id") UUID id, @Param("leaseId") UUID leaseId, @Param("errorMsg") String errorMsg);
 
+    @Query("SELECT * FROM tasks WHERE status = 'TIMED_OUT' ORDER BY priority DESC, created_at ASC")
+    List<Task> findTimedOutTasks();
+
+    @Modifying
+    @Query("""
+        UPDATE tasks SET
+            status = 'QUEUED',
+            retry_count = retry_count + 1,
+            queued_at = :queuedAt,
+            worker_id = NULL,
+            lease_id = NULL,
+            lease_expires_at = NULL,
+            lease_version = lease_version + 1,
+            error_message = :errorMsg,
+            completed_at = NULL,
+            updated_at = NOW()
+        WHERE id = :id AND status = 'TIMED_OUT'
+        """)
+    int retryTimedOutTask(@Param("id") UUID id, @Param("queuedAt") Instant queuedAt, @Param("errorMsg") String errorMsg);
+
+    @Modifying
+    @Query("""
+        UPDATE tasks SET
+            status = 'DEAD_LETTERED',
+            retry_count = retry_count + 1,
+            completed_at = NOW(),
+            worker_id = NULL,
+            lease_id = NULL,
+            lease_expires_at = NULL,
+            error_message = :errorMsg,
+            updated_at = NOW()
+        WHERE id = :id AND status = 'TIMED_OUT'
+        """)
+    int deadLetterTimedOutTask(@Param("id") UUID id, @Param("errorMsg") String errorMsg);
+
     @Modifying
     @Query("""
         UPDATE tasks SET lease_expires_at = :newExpiry, updated_at = NOW()
