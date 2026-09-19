@@ -57,21 +57,9 @@ public class IdempotencyService {
                 response_data = EXCLUDED.response_data,
                 created_at = EXCLUDED.created_at,
                 expires_at = EXCLUDED.expires_at
-            RETURNING *
             """;
 
-        jdbcTemplate.update(
-                """
-                INSERT INTO idempotency_keys (id, idempotency_key, task_id, response_data, created_at, expires_at)
-                VALUES (gen_random_uuid(), ?, ?, ?::jsonb, NOW(), NOW() + (? || ' seconds')::INTERVAL)
-                ON CONFLICT (idempotency_key) DO UPDATE SET
-                    task_id = EXCLUDED.task_id,
-                    response_data = EXCLUDED.response_data,
-                    created_at = EXCLUDED.created_at,
-                    expires_at = EXCLUDED.expires_at
-                """,
-                key, effectiveTaskId, jsonResult, ttlSeconds
-        );
+        jdbcTemplate.update(sql, key, effectiveTaskId, jsonResult, ttlSeconds);
 
         log.debug("Saved idempotency key '{}' for task {} with TTL {}s", key, effectiveTaskId, ttlSeconds);
         return idempotencyRepository.findByKey(key).orElseThrow();

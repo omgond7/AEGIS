@@ -2,13 +2,11 @@ package com.aegis.integration;
 
 import com.aegis.dto.request.ClaimTaskRequest;
 import com.aegis.dto.response.ClaimTaskResponse;
-import com.aegis.engine.DependencyResolver;
 import com.aegis.engine.SchedulerEngine;
 import com.aegis.model.Task;
 import com.aegis.model.TaskAttempt;
 import com.aegis.model.Workflow;
 import com.aegis.model.enums.TaskStatus;
-import com.aegis.model.enums.TaskType;
 import com.aegis.model.enums.WorkflowStatus;
 import com.aegis.repository.TaskAttemptRepository;
 import com.aegis.repository.TaskRepository;
@@ -21,11 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Duration;
-import java.time.Instant;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,9 +44,6 @@ class DuplicateExecutionPreventionIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private IdempotencyService idempotencyService;
-
-    @Autowired
-    private DependencyResolver dependencyResolver;
 
     @Autowired
     private SchedulerEngine schedulerEngine;
