@@ -31,11 +31,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -64,13 +62,7 @@ class ReliabilitySystemVerificationTest extends BaseIntegrationTest {
     private DeadLetterRepository deadLetterRepository;
 
     @Autowired
-    private WorkflowRepository workflowRepository;
-
-    @Autowired
     private MonitorEngine monitorEngine;
-
-    @Autowired
-    private SchedulerEngine schedulerEngine;
 
     private UUID createWorkflow(String name) {
         UUID id = UUID.randomUUID();
@@ -133,24 +125,24 @@ class ReliabilitySystemVerificationTest extends BaseIntegrationTest {
         // Create a batch of 10 tasks with diverse failure and recovery profiles:
         // Priority tiers ensure deterministic test ordering without races:
         // 1-2: Normal tasks (succeed on 1st attempt, priority 100)
-        Task t1 = createQueuedTask(workflowId, "task-normal-1", 100, 3, 0, 1, 300, Map.of("task", 1));
-        Task t2 = createQueuedTask(workflowId, "task-normal-2", 100, 3, 0, 1, 300, Map.of("task", 2));
+        createQueuedTask(workflowId, "task-normal-1", 100, 3, 0, 1, 300, Map.of("task", 1));
+        createQueuedTask(workflowId, "task-normal-2", 100, 3, 0, 1, 300, Map.of("task", 2));
 
         // 3-4: Transient fail tasks (fail once, succeed on 2nd attempt, priority 80)
-        Task t3 = createQueuedTask(workflowId, "task-fail-retry-1", 80, 3, 0, 1, 300, Map.of("task", 3));
-        Task t4 = createQueuedTask(workflowId, "task-fail-retry-2", 80, 3, 0, 1, 300, Map.of("task", 4));
+        createQueuedTask(workflowId, "task-fail-retry-1", 80, 3, 0, 1, 300, Map.of("task", 3));
+        createQueuedTask(workflowId, "task-fail-retry-2", 80, 3, 0, 1, 300, Map.of("task", 4));
 
         // 5-6: Worker crash tasks (lease expires, reclaimed by monitor, succeed with backup worker, priority 60)
-        Task t5 = createQueuedTask(workflowId, "task-crash-1", 60, 3, 0, 1, 300, Map.of("task", 5));
-        Task t6 = createQueuedTask(workflowId, "task-crash-2", 60, 3, 0, 1, 300, Map.of("task", 6));
+        createQueuedTask(workflowId, "task-crash-1", 60, 3, 0, 1, 300, Map.of("task", 5));
+        createQueuedTask(workflowId, "task-crash-2", 60, 3, 0, 1, 300, Map.of("task", 6));
 
         // 7-8: Execution timeout tasks (timeout triggers backoff retry, succeeds with backup worker, priority 40)
-        Task t7 = createQueuedTask(workflowId, "task-timeout-1", 40, 3, 0, 1, 5, Map.of("task", 7));
-        Task t8 = createQueuedTask(workflowId, "task-timeout-2", 40, 3, 0, 1, 5, Map.of("task", 8));
+        createQueuedTask(workflowId, "task-timeout-1", 40, 3, 0, 1, 5, Map.of("task", 7));
+        createQueuedTask(workflowId, "task-timeout-2", 40, 3, 0, 1, 5, Map.of("task", 8));
 
         // 9-10: Terminal fail tasks (fail until retries exhausted -> DEAD_LETTERED, priority 20)
-        Task t9 = createQueuedTask(workflowId, "task-exhaust-1", 20, 0, 0, 1, 300, Map.of("task", 9));
-        Task t10 = createQueuedTask(workflowId, "task-exhaust-2", 20, 0, 0, 1, 300, Map.of("task", 10));
+        createQueuedTask(workflowId, "task-exhaust-1", 20, 0, 0, 1, 300, Map.of("task", 9));
+        createQueuedTask(workflowId, "task-exhaust-2", 20, 0, 0, 1, 300, Map.of("task", 10));
 
         // --- Process normal tasks (1 & 2) ---
         for (int i = 0; i < 2; i++) {

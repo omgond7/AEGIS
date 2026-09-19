@@ -47,9 +47,6 @@ class ReliabilityIntegrationTest extends BaseIntegrationTest {
     private TaskAttemptRepository attemptRepository;
 
     @Autowired
-    private DeadLetterRepository deadLetterRepository;
-
-    @Autowired
     private WorkflowRepository workflowRepository;
 
     @Autowired
