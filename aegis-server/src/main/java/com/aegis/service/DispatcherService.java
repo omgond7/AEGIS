@@ -24,6 +24,7 @@ import com.aegis.model.DeadLetterReasons;
 import com.aegis.repository.DeadLetterRepository;
 
 import com.aegis.model.IdempotencyKey;
+import com.aegis.ratelimit.RateLimiter;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -34,16 +35,20 @@ import java.util.*;
 @Slf4j
 public class DispatcherService {
 
+    private static final int DEFAULT_RATE_LIMIT_PER_SECOND = 10;
+
     private final SkipLockedTaskQueue queue;
     private final TaskRepository taskRepository;
     private final TaskAttemptRepository attemptRepository;
     private final DeadLetterRepository deadLetterRepository;
     private final IdempotencyService idempotencyService;
     private final ObjectMapper objectMapper;
+    private final RateLimiter rateLimiter;
 
     /**
      * Claims a task for the specified worker matching any of the given task types.
      * If the task has an existing idempotency key with a cached result, completes it immediately.
+     * If the task has a rate limit key and exceeds its rate limit, returns the task to QUEUED and returns empty.
      */
     @Transactional
     public Optional<Task> claimTask(UUID workerId, List<TaskType> types) {
@@ -72,6 +77,20 @@ public class DispatcherService {
                 log.info("Task {} claimed with existing idempotency key '{}'; completed immediately with cached result",
                         task.getId(), task.getIdempotencyKey());
                 return Optional.of(task);
+            }
+        }
+
+        // Apply rate limiting if task specifies a rate limit key
+        if (task.getRateLimitKey() != null && !task.getRateLimitKey().isBlank()) {
+            int maxPerSecond = (task.getRateLimitPerSecond() != null && task.getRateLimitPerSecond() > 0)
+                    ? task.getRateLimitPerSecond()
+                    : DEFAULT_RATE_LIMIT_PER_SECOND;
+
+            if (!rateLimiter.allow(task.getRateLimitKey(), maxPerSecond)) {
+                log.info("Task {} throttled by rate limit key '{}' (limit: {}/sec); releasing claim to QUEUED",
+                        task.getId(), task.getRateLimitKey(), maxPerSecond);
+                taskRepository.releaseClaim(task.getId(), task.getLeaseId(), Instant.now().plusSeconds(1));
+                return Optional.empty();
             }
         }
 

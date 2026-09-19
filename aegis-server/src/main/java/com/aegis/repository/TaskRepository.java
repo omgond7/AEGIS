@@ -117,6 +117,31 @@ public interface TaskRepository extends CrudRepository<Task, UUID>, TaskReposito
         """)
     int extendLease(@Param("id") UUID id, @Param("leaseId") UUID leaseId, @Param("newExpiry") Instant newExpiry);
 
+    @Modifying
+    @Query("""
+        UPDATE tasks SET
+            status = 'QUEUED',
+            worker_id = NULL,
+            lease_id = NULL,
+            lease_expires_at = NULL,
+            updated_at = NOW()
+        WHERE id = :id AND lease_id = :leaseId AND status = 'LEASED'
+        """)
+    int releaseClaim(@Param("id") UUID id, @Param("leaseId") UUID leaseId);
+
+    @Modifying
+    @Query("""
+        UPDATE tasks SET
+            status = 'QUEUED',
+            queued_at = :queuedAt,
+            worker_id = NULL,
+            lease_id = NULL,
+            lease_expires_at = NULL,
+            updated_at = NOW()
+        WHERE id = :id AND lease_id = :leaseId AND status = 'LEASED'
+        """)
+    int releaseClaim(@Param("id") UUID id, @Param("leaseId") UUID leaseId, @Param("queuedAt") Instant queuedAt);
+
     @Query("""
         SELECT t.* FROM tasks t
         WHERE t.workflow_id = :workflowId
