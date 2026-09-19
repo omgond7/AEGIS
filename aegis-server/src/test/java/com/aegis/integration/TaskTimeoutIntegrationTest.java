@@ -1,6 +1,5 @@
 package com.aegis.integration;
 
-import com.aegis.exception.LeaseExpiredException;
 import com.aegis.engine.MonitorEngine;
 import com.aegis.model.DeadLetterEntry;
 import com.aegis.model.Task;
@@ -9,7 +8,6 @@ import com.aegis.model.enums.TaskStatus;
 import com.aegis.repository.DeadLetterRepository;
 import com.aegis.repository.TaskAttemptRepository;
 import com.aegis.repository.TaskRepository;
-import com.aegis.repository.WorkerRepository;
 import com.aegis.service.DispatcherService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,9 +38,6 @@ class TaskTimeoutIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private DeadLetterRepository deadLetterRepository;
-
-    @Autowired
-    private WorkerRepository workerRepository;
 
     private UUID createWorkflow(String name) {
         UUID workflowId = UUID.randomUUID();
