@@ -241,7 +241,7 @@ class DispatcherServiceTest extends BaseIntegrationTest {
         com.aegis.model.DeadLetterEntry dlq = dlqEntries.get(0);
         assertThat(dlq.getTaskId()).isEqualTo(claimed.getId());
         assertThat(dlq.getWorkflowId()).isEqualTo(wfId);
-        assertThat(dlq.getReason()).isEqualTo("MAX_RETRIES_EXCEEDED");
+        assertThat(dlq.getReason()).isEqualTo("retry exhaustion: 2/2");
         assertThat(dlq.getLastError()).isEqualTo("Fatal out-of-memory crash");
         assertThat(dlq.getTotalAttempts()).isEqualTo(2);
 

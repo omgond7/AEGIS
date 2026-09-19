@@ -3,6 +3,7 @@ package com.aegis.engine;
 import com.aegis.config.AegisProperties;
 import com.aegis.model.Task;
 import com.aegis.model.DeadLetterEntry;
+import com.aegis.model.DeadLetterReasons;
 import com.aegis.repository.DeadLetterRepository;
 import com.aegis.repository.TaskAttemptRepository;
 import com.aegis.repository.TaskRepository;
@@ -96,19 +97,21 @@ public class MonitorEngine {
                 } else {
                     int updated = taskRepository.deadLetterTimedOutTask(t.getId(), errorMsg);
                     if (updated > 0) {
+                        int totalAttempts = t.getRetryCount() + 1;
+                        String reason = DeadLetterReasons.timeoutExhaustion(totalAttempts, t.getMaxRetries());
                         DeadLetterEntry dlqEntry = DeadLetterEntry.builder()
                                 .taskId(t.getId())
                                 .workflowId(t.getWorkflowId())
                                 .taskName(t.getName())
-                                .reason("TASK_TIMED_OUT")
+                                .reason(reason)
                                 .lastError(errorMsg)
-                                .totalAttempts(t.getRetryCount() + 1)
+                                .totalAttempts(totalAttempts)
                                 .originalPayload(t.getPayload())
                                 .deadLetteredAt(Instant.now())
                                 .build();
                         deadLetterRepository.save(dlqEntry);
-                        log.info("Timed-out task {} exceeded max retries ({}/{}); moved to DEAD_LETTERED and DLQ",
-                                t.getId(), t.getRetryCount() + 1, t.getMaxRetries());
+                        log.info("Timed-out task {} exceeded max retries ({}/{}); moved to DEAD_LETTERED and DLQ with reason: {}",
+                                t.getId(), totalAttempts, t.getMaxRetries(), reason);
                     }
                 }
             }

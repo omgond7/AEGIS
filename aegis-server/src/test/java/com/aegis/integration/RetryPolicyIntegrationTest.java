@@ -116,7 +116,7 @@ class RetryPolicyIntegrationTest extends BaseIntegrationTest {
         DeadLetterEntry dlq = dlqEntries.get(0);
         assertThat(dlq.getTaskId()).isEqualTo(task.getId());
         assertThat(dlq.getWorkflowId()).isEqualTo(workflowId);
-        assertThat(dlq.getReason()).isEqualTo("MAX_RETRIES_EXCEEDED");
+        assertThat(dlq.getReason()).isEqualTo("retry exhaustion: 3/3");
         assertThat(dlq.getLastError()).isEqualTo("Fatal unrecoverable error");
         assertThat(dlq.getTotalAttempts()).isEqualTo(3);
 

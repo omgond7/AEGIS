@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.aegis.engine.RetryPolicy;
 import com.aegis.model.DeadLetterEntry;
+import com.aegis.model.DeadLetterReasons;
 import com.aegis.repository.DeadLetterRepository;
 
 import java.time.Duration;
@@ -156,19 +157,21 @@ public class DispatcherService {
         } else {
             updated = taskRepository.deadLetterTask(taskId, leaseId, errorMsg);
             if (updated > 0) {
+                int totalAttempts = task.getRetryCount() + 1;
+                String reason = DeadLetterReasons.retryExhaustion(totalAttempts, task.getMaxRetries());
                 DeadLetterEntry dlqEntry = DeadLetterEntry.builder()
                         .taskId(taskId)
                         .workflowId(task.getWorkflowId())
                         .taskName(task.getName())
-                        .reason("MAX_RETRIES_EXCEEDED")
+                        .reason(reason)
                         .lastError(errorMsg)
-                        .totalAttempts(task.getRetryCount() + 1)
+                        .totalAttempts(totalAttempts)
                         .originalPayload(task.getPayload())
                         .deadLetteredAt(Instant.now())
                         .build();
                 deadLetterRepository.save(dlqEntry);
-                log.info("Task {} exceeded max retries ({}/{}); moved to DEAD_LETTERED and DLQ",
-                        taskId, task.getRetryCount() + 1, task.getMaxRetries());
+                log.info("Task {} exceeded max retries ({}/{}); moved to DEAD_LETTERED and DLQ with reason: {}",
+                        taskId, totalAttempts, task.getMaxRetries(), reason);
             }
         }
 

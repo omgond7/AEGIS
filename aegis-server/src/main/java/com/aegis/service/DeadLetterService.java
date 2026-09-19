@@ -4,6 +4,7 @@ import com.aegis.dto.response.DeadLetterResponse;
 import com.aegis.dto.response.TaskResponse;
 import com.aegis.exception.NotFoundException;
 import com.aegis.model.DeadLetterEntry;
+import com.aegis.model.Task;
 import com.aegis.model.enums.WorkflowStatus;
 import com.aegis.repository.DeadLetterRepository;
 import com.aegis.repository.TaskRepository;
@@ -14,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -71,6 +73,24 @@ public class DeadLetterService {
 
         log.info("Retried dead-letter entry {} for task {}", id, taskId);
         return taskService.getTask(taskId);
+    }
+
+    @Transactional
+    public DeadLetterEntry recordDeadLetter(Task task, String reason, String lastError, int totalAttempts) {
+        DeadLetterEntry entry = DeadLetterEntry.builder()
+                .taskId(task.getId())
+                .workflowId(task.getWorkflowId())
+                .taskName(task.getName())
+                .reason(reason)
+                .lastError(lastError)
+                .totalAttempts(totalAttempts)
+                .originalPayload(task.getPayload())
+                .deadLetteredAt(Instant.now())
+                .build();
+        DeadLetterEntry saved = deadLetterRepository.save(entry);
+        log.info("Recorded DLQ entry {} for task {} (workflow={}, reason='{}', attempts={})",
+                saved.getId(), task.getId(), task.getWorkflowId(), reason, totalAttempts);
+        return saved;
     }
 
     private DeadLetterResponse toResponse(DeadLetterEntry entry) {

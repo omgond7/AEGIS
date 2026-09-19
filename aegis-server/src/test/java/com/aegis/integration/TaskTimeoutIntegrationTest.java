@@ -192,7 +192,7 @@ class TaskTimeoutIntegrationTest extends BaseIntegrationTest {
         DeadLetterEntry dlq = dlqEntries.get(0);
         assertThat(dlq.getTaskId()).isEqualTo(task.getId());
         assertThat(dlq.getWorkflowId()).isEqualTo(workflowId);
-        assertThat(dlq.getReason()).isEqualTo("TASK_TIMED_OUT");
+        assertThat(dlq.getReason()).isEqualTo("timeout exhaustion: 3/3");
         assertThat(dlq.getTotalAttempts()).isEqualTo(3);
     }
 
