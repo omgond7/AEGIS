@@ -124,6 +124,7 @@ public interface TaskRepository extends CrudRepository<Task, UUID>, TaskReposito
             worker_id = NULL,
             lease_id = NULL,
             lease_expires_at = NULL,
+            version = version + 1,
             updated_at = NOW()
         WHERE id = :id AND lease_id = :leaseId AND status = 'LEASED'
         """)
@@ -137,6 +138,7 @@ public interface TaskRepository extends CrudRepository<Task, UUID>, TaskReposito
             worker_id = NULL,
             lease_id = NULL,
             lease_expires_at = NULL,
+            version = version + 1,
             updated_at = NOW()
         WHERE id = :id AND lease_id = :leaseId AND status = 'LEASED'
         """)
