@@ -138,6 +138,10 @@ class FairSchedulingIntegrationTest extends BaseIntegrationTest {
         Optional<Task> claimHeavy2 = dispatcherService.claimTask(workerId, List.of(TaskType.STANDARD));
         assertThat(claimHeavy2).isEmpty();
 
+        Task heavy2Db = taskRepository.findById(heavy2.getId()).orElseThrow();
+        assertThat(heavy2Db.getStatus()).isEqualTo(TaskStatus.QUEUED);
+        assertThat(heavy2Db.getWorkerId()).isNull();
+
         // 3. Now, all 5 unrestricted tasks from workflowInteractive should be claimed rapidly without throttling
         List<UUID> claimedUnrestrictedIds = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
@@ -210,6 +214,10 @@ class FairSchedulingIntegrationTest extends BaseIntegrationTest {
         Optional<Task> claim2 = dispatcherService.claimTask(workerId, List.of(TaskType.STANDARD));
         assertThat(claim2).isEmpty();
 
+        Task taskA2Db = taskRepository.findById(taskA2.getId()).orElseThrow();
+        assertThat(taskA2Db.getStatus()).isEqualTo(TaskStatus.QUEUED);
+        assertThat(taskA2Db.getWorkerId()).isNull();
+
         // Claim 3: taskB1 is now the oldest eligible task with queued_at <= NOW() -> claimed immediately!
         Optional<Task> claim3 = dispatcherService.claimTask(workerId, List.of(TaskType.STANDARD));
         assertThat(claim3).isPresent();
@@ -218,6 +226,10 @@ class FairSchedulingIntegrationTest extends BaseIntegrationTest {
         // Claim 4: taskB2 is picked by FIFO, but throttled by keyB -> delayed by 1s
         Optional<Task> claim4 = dispatcherService.claimTask(workerId, List.of(TaskType.STANDARD));
         assertThat(claim4).isEmpty();
+
+        Task taskB2Db = taskRepository.findById(taskB2.getId()).orElseThrow();
+        assertThat(taskB2Db.getStatus()).isEqualTo(TaskStatus.QUEUED);
+        assertThat(taskB2Db.getWorkerId()).isNull();
 
         // Claim 5: All remaining tasks are delayed -> returns empty
         Optional<Task> claim5 = dispatcherService.claimTask(workerId, List.of(TaskType.STANDARD));
