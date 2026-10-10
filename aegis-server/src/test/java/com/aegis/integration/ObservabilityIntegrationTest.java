@@ -166,13 +166,13 @@ public class ObservabilityIntegrationTest extends BaseIntegrationTest {
         UUID wf1 = createWorkflow("observability-wf-1", WorkflowStatus.RUNNING);
         UUID wf2 = createWorkflow("observability-wf-2", WorkflowStatus.COMPLETED);
 
-        UUID task1 = createTask(wf1, "task-extract", TaskStatus.QUEUED, 100, TaskType.STANDARD);
-        UUID task2 = createTask(wf1, "task-transform", TaskStatus.RUNNING, 80, TaskType.AGENT);
+        createTask(wf1, "task-extract", TaskStatus.QUEUED, 100, TaskType.STANDARD);
+        createTask(wf1, "task-transform", TaskStatus.RUNNING, 80, TaskType.AGENT);
         UUID task3 = createTask(wf2, "task-load", TaskStatus.SUCCEEDED, 50, TaskType.STANDARD);
         UUID task4 = createTask(wf1, "task-alert", TaskStatus.DEAD_LETTERED, 20, TaskType.STANDARD);
 
         UUID worker1 = registerWorker("observability-worker-primary", WorkerStatus.ACTIVE);
-        UUID worker2 = registerWorker("observability-worker-standby", WorkerStatus.OFFLINE);
+        registerWorker("observability-worker-standby", WorkerStatus.OFFLINE);
 
         recordTaskAttempt(task3, worker1, 1, "SUCCEEDED", 350, null);
         recordTaskAttempt(task4, worker1, 1, "FAILED", 180, "Downstream API timeout");
