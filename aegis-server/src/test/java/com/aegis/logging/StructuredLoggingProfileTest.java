@@ -56,8 +56,6 @@ class StructuredLoggingProfileTest {
         assertThat(jsonAppender).as("JSON_CONSOLE appender must be active under docker profile").isNotNull();
         assertThat(rootLogger.getAppender("CONSOLE")).as("Plain text CONSOLE must not be active under docker profile").isNull();
 
-        assertThat(jsonAppender).isInstanceOf(OutputStreamAppender.class);
-        @SuppressWarnings("unchecked")
         OutputStreamAppender<ILoggingEvent> outputAppender = (OutputStreamAppender<ILoggingEvent>) jsonAppender;
         assertThat(outputAppender.getEncoder()).isInstanceOf(LoggingEventCompositeJsonEncoder.class);
 
@@ -113,7 +111,6 @@ class StructuredLoggingProfileTest {
         assertThat(consoleAppender).as("CONSOLE appender must be active under local profile").isNotNull();
         assertThat(rootLogger.getAppender("JSON_CONSOLE")).as("JSON_CONSOLE must not be active under local profile").isNull();
 
-        @SuppressWarnings("unchecked")
         OutputStreamAppender<ILoggingEvent> outputAppender = (OutputStreamAppender<ILoggingEvent>) consoleAppender;
 
         // Test encoding an event with MDC requestId
