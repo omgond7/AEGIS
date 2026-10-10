@@ -311,6 +311,8 @@ class RateLimitingIntegrationTest extends BaseIntegrationTest {
         // 2. Claim rl2 -> throttled by rate limit, returns empty
         Optional<Task> claim2 = dispatcherService.claimTask(workerId, List.of(TaskType.STANDARD));
         assertThat(claim2).isEmpty();
+        Task rl2Db = taskRepository.findById(rl2.getId()).orElseThrow();
+        assertThat(rl2Db.getStatus()).isEqualTo(TaskStatus.QUEUED);
 
         // 3. Immediately claim all 3 unrestricted tasks without throttling
         Optional<Task> claimUn1 = dispatcherService.claimTask(workerId, List.of(TaskType.STANDARD));
