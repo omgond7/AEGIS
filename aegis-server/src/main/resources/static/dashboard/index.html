@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AEGIS — Distributed Task Orchestration Console</title>
+    <meta name="description" content="Mission control and real-time observability dashboard for AEGIS Distributed Task Orchestration Engine.">
+    <!-- Google Fonts Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Top Navigation Header -->
+    <header class="app-header">
+        <div class="header-left">
+            <div class="brand-logo" id="brand-logo">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <path d="m9 12 2 2 4-4"/>
+                </svg>
+            </div>
+            <div class="brand-meta">
+                <div class="brand-title-wrap">
+                    <span class="brand-name">AEGIS</span>
+                    <span class="brand-badge">CONTROL PLANE</span>
+                </div>
+                <span class="brand-sub">Distributed Orchestration &amp; Fault-Tolerant Engine</span>
+            </div>
+        </div>
+
+        <div class="header-center">
+            <div class="cluster-health-indicator" id="cluster-health-badge">
+                <span class="pulse-dot"></span>
+                <span class="health-text" id="cluster-health-text">CONNECTING...</span>
+            </div>
+        </div>
+
+        <div class="header-right">
+            <div class="refresh-control" id="refresh-control">
+                <div class="countdown-track" title="Next auto-refresh in 5s">
+                    <div class="countdown-bar" id="refresh-progress-bar"></div>
+                </div>
+                <button class="btn btn-icon" id="btn-refresh" title="Refresh now" aria-label="Refresh now">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12a9 9 0 0 1 15-6.7L21 8"/>
+                        <path d="M21 3v5h-5"/>
+                        <path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>
+                        <path d="M3 21v-5h5"/>
+                    </svg>
+                    <span>Refresh</span>
+                </button>
+            </div>
+            <div class="header-links">
+                <a href="/metrics" target="_blank" class="nav-link" id="link-metrics" title="Prometheus Scrape Endpoint">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                    <span>Prometheus</span>
+                </a>
+                <a href="/actuator/health" target="_blank" class="nav-link" id="link-health" title="Actuator Health">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                    <span>Actuator</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="dashboard-main">
+        <!-- System Status Bar -->
+        <section class="system-bar" id="system-bar">
+            <div class="system-meta-item">
+                <span class="meta-label">LAST UPDATED</span>
+                <span class="meta-val" id="last-updated-time">--:--:--</span>
+            </div>
+            <div class="system-meta-item">
+                <span class="meta-label">POSTGRESQL</span>
+                <span class="meta-badge badge-green" id="db-health-badge">CHECKING</span>
+            </div>
+            <div class="system-meta-item">
+                <span class="meta-label">REDIS</span>
+                <span class="meta-badge badge-green" id="redis-health-badge">CHECKING</span>
+            </div>
+            <div class="system-meta-item">
+                <span class="meta-label">OLDEST QUEUED</span>
+                <span class="meta-val" id="oldest-queued-val">0.0s</span>
+            </div>
+            <div class="system-meta-item">
+                <span class="meta-label">AUTO-REFRESH</span>
+                <span class="meta-val highlight-cyan">EVERY 5 SECONDS</span>
+            </div>
+        </section>
+
+        <!-- Overview Cards -->
+        <section class="metrics-grid" id="overview-cards">
+            <!-- Workflows Card -->
+            <div class="metric-card" id="card-workflows">
+                <div class="card-header">
+                    <span class="card-title">Active Workflows</span>
+                    <div class="card-icon icon-blue">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                    </div>
+                </div>
+                <div class="card-value-wrap">
+                    <span class="card-value" id="val-total-workflows">0</span>
+                    <span class="card-unit">Total</span>
+                </div>
+                <div class="card-breakdown" id="workflows-breakdown">
+                    <span class="pill pill-cyan" id="pill-wf-running"><span class="dot"></span> 0 Running</span>
+                    <span class="pill pill-green" id="pill-wf-completed"><span class="dot"></span> 0 Completed</span>
+                    <span class="pill pill-rose" id="pill-wf-failed"><span class="dot"></span> 0 Failed</span>
+                </div>
+            </div>
+
+            <!-- Queue Depth Card -->
+            <div class="metric-card" id="card-queue">
+                <div class="card-header">
+                    <span class="card-title">Queue Depth</span>
+                    <div class="card-icon icon-amber">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                    </div>
+                </div>
+                <div class="card-value-wrap">
+                    <span class="card-value" id="val-queue-depth">0</span>
+                    <span class="card-unit">Queued</span>
+                </div>
+                <div class="card-breakdown" id="queue-breakdown-sub">
+                    <span class="sub-label">Waiting for workers (SKIP LOCKED)</span>
+                </div>
+            </div>
+
+            <!-- Active Workers Card -->
+            <div class="metric-card" id="card-workers">
+                <div class="card-header">
+                    <span class="card-title">Active Workers</span>
+                    <div class="card-icon icon-emerald">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </div>
+                </div>
+                <div class="card-value-wrap">
+                    <span class="card-value" id="val-active-workers">0</span>
+                    <span class="card-unit" id="val-total-workers">/ 0 Total</span>
+                </div>
+                <div class="card-breakdown">
+                    <span class="pill pill-green" id="pill-workers-health"><span class="dot"></span> Cluster Healthy</span>
+                </div>
+            </div>
+
+            <!-- Dead Letter Queue Card -->
+            <div class="metric-card" id="card-dlq">
+                <div class="card-header">
+                    <span class="card-title">Dead Letter Queue</span>
+                    <div class="card-icon icon-rose">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    </div>
+                </div>
+                <div class="card-value-wrap">
+                    <span class="card-value" id="val-dead-letter">0</span>
+                    <span class="card-unit">Tasks</span>
+                </div>
+                <div class="card-breakdown">
+                    <span class="sub-label" id="dlq-status-sub">Exhausted retries isolated</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Charts Grid -->
+        <section class="charts-row">
+            <!-- Queue Depth History Chart -->
+            <div class="chart-card" id="chart-queue-card">
+                <div class="chart-card-header">
+                    <div class="chart-title-wrap">
+                        <h3>Queue Depth History</h3>
+                        <span class="chart-sub">Real-time sampling every 5 seconds</span>
+                    </div>
+                    <div class="chart-badge">LIVE SAMPLES</div>
+                </div>
+                <div class="chart-canvas-container">
+                    <canvas id="queueHistoryChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Task Status Distribution Chart -->
+            <div class="chart-card" id="chart-status-card">
+                <div class="chart-card-header">
+                    <div class="chart-title-wrap">
+                        <h3>Task Status Distribution</h3>
+                        <span class="chart-sub" id="tasks-total-sub">0 total tasks in cluster</span>
+                    </div>
+                    <div class="chart-badge">ALL WORKFLOWS</div>
+                </div>
+                <div class="chart-canvas-container doughnut-wrap">
+                    <canvas id="statusDoughnutChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Queue Priority & Type Breakdown -->
+        <section class="breakdown-grid">
+            <div class="panel-card" id="priority-breakdown-card">
+                <div class="panel-header">
+                    <h4>Queue Depth by Priority</h4>
+                    <span class="panel-badge">FIFO Fair Interleaving</span>
+                </div>
+                <div class="priority-list" id="priority-list">
+                    <div class="empty-placeholder">No tasks currently queued</div>
+                </div>
+            </div>
+
+            <div class="panel-card" id="type-breakdown-card">
+                <div class="panel-header">
+                    <h4>Queue Depth by Task Type</h4>
+                    <span class="panel-badge">STANDARD · AGENT · APPROVAL</span>
+                </div>
+                <div class="type-list" id="type-list">
+                    <div class="empty-placeholder">No tasks currently queued</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Worker Health Panel -->
+        <section class="panel-card" id="workers-section">
+            <div class="panel-header table-panel-header">
+                <div class="header-title-group">
+                    <h3>Worker Fleet &amp; Health</h3>
+                    <span class="panel-sub" id="worker-count-badge">0 registered workers</span>
+                </div>
+                <div class="table-search-wrap">
+                    <input type="text" id="worker-search-input" placeholder="Filter workers by name or status..." class="input-search">
+                </div>
+            </div>
+            <div class="table-container">
+                <table class="data-table" id="worker-table">
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>Worker Name</th>
+                            <th>Worker ID</th>
+                            <th>Capabilities</th>
+                            <th>Active / Max Concurrency</th>
+                            <th>Load</th>
+                            <th>Last Heartbeat</th>
+                        </tr>
+                    </thead>
+                    <tbody id="worker-table-body">
+                        <tr>
+                            <td colspan="7" class="empty-cell">Connecting to worker registry...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Recent Activity Timeline -->
+        <section class="panel-card" id="timeline-section">
+            <div class="panel-header">
+                <div class="header-title-group">
+                    <h3>Recent Execution Timeline</h3>
+                    <span class="panel-sub">Audited lifecycle of task execution attempts</span>
+                </div>
+                <div class="timeline-filters" id="timeline-filters">
+                    <button class="filter-pill active" data-filter="ALL">All Attempts</button>
+                    <button class="filter-pill" data-filter="SUCCEEDED">Succeeded</button>
+                    <button class="filter-pill" data-filter="FAILED">Failed</button>
+                    <button class="filter-pill" data-filter="RUNNING">Running</button>
+                </div>
+            </div>
+            <div class="timeline-list" id="timeline-list">
+                <div class="empty-placeholder">No task attempts recorded yet</div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+        <div class="footer-content">
+            <span>AEGIS Distributed Orchestrator v1.0.0</span>
+            <span class="footer-separator">•</span>
+            <span>Spring Boot Actuator &amp; Prometheus Integrated</span>
+            <span class="footer-separator">•</span>
+            <span id="footer-heartbeat-text">Auto-refresh Active</span>
+        </div>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
