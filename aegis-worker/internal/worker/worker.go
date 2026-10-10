@@ -55,6 +55,7 @@ func NewWorker(cfg *config.Config, logger *slog.Logger) *Worker {
 
 	reg := executor.NewRegistry()
 	reg.Register(executor.NewStandardExecutor())
+	reg.Register(executor.NewAgentExecutor(nil, nil, logger))
 
 	return &Worker{
 		cfg:       cfg,
