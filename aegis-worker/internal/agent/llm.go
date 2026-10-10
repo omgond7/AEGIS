@@ -41,8 +41,16 @@ type CompletionRequest struct {
 	MaxTokens int       `json:"max_tokens"`
 }
 
+// TokenUsage tracks token consumption reported by the model provider.
+type TokenUsage struct {
+	PromptTokens     int `json:"prompt_tokens"`
+	CompletionTokens int `json:"completion_tokens"`
+	TotalTokens      int `json:"total_tokens"`
+}
+
 // CompletionResponse represents the result returned by the LLM.
 type CompletionResponse struct {
 	Content   string     `json:"content"`
 	ToolCalls []ToolCall `json:"tool_calls,omitempty"`
+	Usage     TokenUsage `json:"usage,omitempty"`
 }

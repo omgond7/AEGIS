@@ -2,37 +2,30 @@ package agent
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 )
 
-var (
-	// ErrMaxIterationsExceeded is returned when the agent reaches its maximum allowed execution turns.
-	ErrMaxIterationsExceeded = errors.New("agent: maximum iterations limit exceeded")
-	// ErrMissingPrompt is returned when no input prompt or conversation history is provided.
-	ErrMissingPrompt = errors.New("agent: prompt or initial messages required")
-	// ErrNilLLMClient is returned when an AgentRunner is invoked without a configured LLMClient.
-	ErrNilLLMClient = errors.New("agent: LLM client is required")
-)
-
-// AgentConfig encapsulates execution parameters for the agent loop.
+// AgentConfig encapsulates execution parameters and safety guardrails for the agent loop.
 type AgentConfig struct {
-	MaxIterations int
-	MaxTokens     int
-	SystemPrompt  string
-	ToolTimeout   time.Duration
+	MaxIterations           int           // Maximum iterations before terminating (default 10)
+	MaxTokens               int           // Maximum tokens per LLM completion request (default 2048)
+	TokenBudget             int           // Maximum cumulative tokens across entire run (0 = unlimited)
+	SystemPrompt            string        // System prompt establishing persona and context
+	ToolTimeout             time.Duration // Maximum execution time per tool call (default 30s)
+	RejectEmptyToolResponse bool          // Reject empty/nil tool responses with error feedback (default true)
 }
 
 // DefaultAgentConfig provides sensible production defaults.
 func DefaultAgentConfig() AgentConfig {
 	return AgentConfig{
-		MaxIterations: 10,
-		MaxTokens:     2048,
-		SystemPrompt:  "You are an AI agent capable of using tools to accomplish tasks.",
-		ToolTimeout:   30 * time.Second,
+		MaxIterations:           10,
+		MaxTokens:               2048,
+		TokenBudget:             0,
+		SystemPrompt:            "You are an AI agent capable of using tools to accomplish tasks.",
+		ToolTimeout:             30 * time.Second,
+		RejectEmptyToolResponse: true,
 	}
 }
 
@@ -51,6 +44,9 @@ func NewAgentRunner(client LLMClient, tools *ToolRegistry, cfg AgentConfig, logg
 	}
 	if cfg.MaxIterations <= 0 {
 		cfg.MaxIterations = 10
+	}
+	if cfg.MaxTokens <= 0 {
+		cfg.MaxTokens = 2048
 	}
 	if cfg.ToolTimeout <= 0 {
 		cfg.ToolTimeout = 30 * time.Second
@@ -95,6 +91,7 @@ func (r *AgentRunner) Run(ctx context.Context, prompt string, initialMessages []
 
 	iterations := 0
 	toolCallsExecuted := 0
+	cumulativeTokens := 0
 
 	for iterations < r.cfg.MaxIterations {
 		if err := ctx.Err(); err != nil {
@@ -115,6 +112,31 @@ func (r *AgentRunner) Run(ctx context.Context, prompt string, initialMessages []
 			return nil, fmt.Errorf("agent llm completion failed at iteration %d: %w", iterations, err)
 		}
 
+		// Track token consumption
+		stepTokens := resp.Usage.TotalTokens
+		if stepTokens <= 0 {
+			stepTokens = EstimateTokens(req.Messages, resp)
+		}
+		cumulativeTokens += stepTokens
+
+		// Guardrail: Cumulative token budget enforcement
+		if r.cfg.TokenBudget > 0 && cumulativeTokens > r.cfg.TokenBudget {
+			r.logger.Warn("token budget exceeded",
+				"cumulative_tokens", cumulativeTokens,
+				"budget", r.cfg.TokenBudget,
+				"iteration", iterations,
+			)
+			return map[string]any{
+				"content":             resp.Content,
+				"response":            resp.Content,
+				"iterations":          iterations,
+				"tool_calls_executed": toolCallsExecuted,
+				"total_tokens":        cumulativeTokens,
+				"status":              "budget_exceeded",
+				"messages":            messages,
+			}, fmt.Errorf("%w: consumed %d tokens (budget: %d)", ErrTokenBudgetExceeded, cumulativeTokens, r.cfg.TokenBudget)
+		}
+
 		// Final answer: model did not request any tool calls
 		if len(resp.ToolCalls) == 0 {
 			messages = append(messages, Message{
@@ -123,8 +145,10 @@ func (r *AgentRunner) Run(ctx context.Context, prompt string, initialMessages []
 			})
 			return map[string]any{
 				"content":             resp.Content,
+				"response":            resp.Content,
 				"iterations":          iterations,
 				"tool_calls_executed": toolCallsExecuted,
+				"total_tokens":        cumulativeTokens,
 				"status":              "completed",
 				"messages":            messages,
 			}, nil
@@ -136,40 +160,31 @@ func (r *AgentRunner) Run(ctx context.Context, prompt string, initialMessages []
 			Content: resp.Content,
 		})
 
-		// Execute each requested tool call in order
+		// Execute each requested tool call in order with guardrails
 		for _, call := range resp.ToolCalls {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
 
-			toolFn, found := r.tools.Get(call.Name)
+			tool, found := r.tools.Get(call.Name)
 			var toolOutput string
 			if !found {
 				toolOutput = fmt.Sprintf("Error: tool %q not found", call.Name)
 				r.logger.Warn("tool not found", "tool", call.Name)
 			} else {
-				toolCtx := ctx
-				var cancel context.CancelFunc
-				if r.cfg.ToolTimeout > 0 {
-					toolCtx, cancel = context.WithTimeout(ctx, r.cfg.ToolTimeout)
+				out, _ := ExecuteToolWithGuardrails(
+					ctx,
+					call.Name,
+					tool,
+					call.Args,
+					r.cfg.ToolTimeout,
+					r.cfg.RejectEmptyToolResponse,
+					r.logger,
+				)
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
 				}
-
-				res, toolErr := toolFn(toolCtx, call.Args)
-				if cancel != nil {
-					cancel()
-				}
-
-				if toolErr != nil {
-					toolOutput = fmt.Sprintf("Tool error: %v", toolErr)
-					r.logger.Warn("tool execution failed", "tool", call.Name, "error", toolErr)
-				} else {
-					bytes, marshalErr := json.Marshal(res)
-					if marshalErr != nil {
-						toolOutput = fmt.Sprintf("%v", res)
-					} else {
-						toolOutput = string(bytes)
-					}
-				}
+				toolOutput = out
 			}
 
 			toolCallsExecuted++

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/omgond7/AEGIS/aegis-worker/internal/agent"
 	"github.com/omgond7/AEGIS/aegis-worker/internal/model"
@@ -72,7 +73,7 @@ func (a *AgentExecutor) Execute(ctx context.Context, payload map[string]any) (ma
 		}
 	}
 
-	// 3. Configure agent runner
+	// 3. Configure agent runner with guardrails
 	cfg := agent.DefaultAgentConfig()
 
 	if maxIter, ok := payload["max_iterations"].(int); ok && maxIter > 0 {
@@ -87,8 +88,32 @@ func (a *AgentExecutor) Execute(ctx context.Context, payload map[string]any) (ma
 		cfg.MaxTokens = int(maxTokensFloat)
 	}
 
+	if tokenBudget, ok := payload["token_budget"].(int); ok && tokenBudget > 0 {
+		cfg.TokenBudget = tokenBudget
+	} else if tokenBudgetFloat, ok := payload["token_budget"].(float64); ok && tokenBudgetFloat > 0 {
+		cfg.TokenBudget = int(tokenBudgetFloat)
+	} else if maxTotalTokens, ok := payload["max_total_tokens"].(int); ok && maxTotalTokens > 0 {
+		cfg.TokenBudget = maxTotalTokens
+	} else if maxTotalTokensFloat, ok := payload["max_total_tokens"].(float64); ok && maxTotalTokensFloat > 0 {
+		cfg.TokenBudget = int(maxTotalTokensFloat)
+	}
+
+	if toolTimeoutSec, ok := payload["tool_timeout_seconds"].(float64); ok && toolTimeoutSec > 0 {
+		cfg.ToolTimeout = time.Duration(toolTimeoutSec * float64(time.Second))
+	} else if toolTimeoutSecInt, ok := payload["tool_timeout_seconds"].(int); ok && toolTimeoutSecInt > 0 {
+		cfg.ToolTimeout = time.Duration(toolTimeoutSecInt) * time.Second
+	} else if toolTimeoutStr, ok := payload["tool_timeout"].(string); ok && toolTimeoutStr != "" {
+		if d, err := time.ParseDuration(toolTimeoutStr); err == nil && d > 0 {
+			cfg.ToolTimeout = d
+		}
+	}
+
 	if sysPrompt, ok := payload["system_prompt"].(string); ok && sysPrompt != "" {
 		cfg.SystemPrompt = sysPrompt
+	}
+
+	if rejectEmpty, ok := payload["reject_empty_tool_response"].(bool); ok {
+		cfg.RejectEmptyToolResponse = rejectEmpty
 	}
 
 	runner := agent.NewAgentRunner(client, a.tools, cfg, a.logger)

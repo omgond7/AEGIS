@@ -110,3 +110,76 @@ func TestRegistry_ContainsAgentExecutor(t *testing.T) {
 		t.Errorf("expected type AGENT, got %s", agentExec.Type())
 	}
 }
+
+func TestAgentExecutor_GuardrailPayload_MaxIterations(t *testing.T) {
+	mockLLM := agent.NewMockLLMClient()
+	mockLLM.SetFallback(agent.CompletionResponse{
+		ToolCalls: []agent.ToolCall{
+			{Name: "echo", Args: map[string]any{"message": "looping"}},
+		},
+	})
+
+	exec := NewAgentExecutor(mockLLM, agent.NewDefaultToolRegistry(), nil)
+
+	payload := map[string]any{
+		"prompt":         "Run infinite loop",
+		"max_iterations": 2,
+	}
+
+	_, err := exec.Execute(context.Background(), payload)
+	if err == nil {
+		t.Fatal("expected error when max_iterations reached via payload")
+	}
+}
+
+func TestAgentExecutor_GuardrailPayload_TokenBudget(t *testing.T) {
+	mockLLM := agent.NewMockLLMClient()
+	mockLLM.SetFallback(agent.CompletionResponse{
+		ToolCalls: []agent.ToolCall{
+			{Name: "echo", Args: map[string]any{"message": "budget"}},
+		},
+		Usage: agent.TokenUsage{
+			TotalTokens: 50,
+		},
+	})
+
+	exec := NewAgentExecutor(mockLLM, agent.NewDefaultToolRegistry(), nil)
+
+	payload := map[string]any{
+		"prompt":       "Run with small token budget",
+		"token_budget": 80, // allows 1 iteration (50 tokens), 2nd hits 100 > 80
+	}
+
+	_, err := exec.Execute(context.Background(), payload)
+	if err == nil {
+		t.Fatal("expected error when token budget reached via payload")
+	}
+}
+
+func TestAgentExecutor_GuardrailPayload_ToolTimeout(t *testing.T) {
+	resp1 := agent.CompletionResponse{
+		ToolCalls: []agent.ToolCall{
+			{Name: "sleep", Args: map[string]any{"duration_ms": 1000}},
+		},
+	}
+	resp2 := agent.CompletionResponse{
+		Content: "Sleep timed out safely.",
+	}
+
+	mockLLM := agent.NewMockLLMClient(resp1, resp2)
+	exec := NewAgentExecutor(mockLLM, agent.NewDefaultToolRegistry(), nil)
+
+	payload := map[string]any{
+		"prompt":               "Sleep with quick timeout",
+		"tool_timeout_seconds": 0.05,
+	}
+
+	res, err := exec.Execute(context.Background(), payload)
+	if err != nil {
+		t.Fatalf("expected successful recovery from tool timeout, got: %v", err)
+	}
+	if res["content"] != "Sleep timed out safely." {
+		t.Errorf("unexpected content: %v", res["content"])
+	}
+}
+
