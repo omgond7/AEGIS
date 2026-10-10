@@ -37,6 +37,7 @@ public class HealthController {
 
     @GetMapping("/api/v1/health")
     public ResponseEntity<Map<String, Object>> health() {
+        log.info("Handling liveness health check request");
         return ResponseEntity.ok(Map.of(
                 "status", "healthy",
                 "service", "aegis-server",
