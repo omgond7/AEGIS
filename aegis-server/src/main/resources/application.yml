@@ -39,7 +39,11 @@ management:
   endpoint:
     health:
       show-details: always
+      probes:
+        enabled: true
   health:
+    db:
+      enabled: true
     redis:
       enabled: true
   metrics:
