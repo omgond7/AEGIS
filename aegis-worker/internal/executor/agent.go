@@ -60,17 +60,15 @@ func (a *AgentExecutor) Execute(ctx context.Context, payload map[string]any) (ma
 
 	// 2. Resolve LLM client (support payload-configured mock responses for isolated testing)
 	client := a.client
-	if client == nil {
-		if mockResponses, ok := payload["mock_responses"].([]any); ok && len(mockResponses) > 0 {
-			client = parseMockResponses(mockResponses)
-		} else if mockResp, ok := payload["mock_response"].(string); ok && mockResp != "" {
-			client = agent.NewMockLLMClient(agent.CompletionResponse{Content: mockResp})
-		} else {
-			// Default fallback mock response
-			client = agent.NewMockLLMClient(agent.CompletionResponse{
-				Content: fmt.Sprintf("Agent executed task with prompt: %s", prompt),
-			})
-		}
+	if mockResponses, ok := payload["mock_responses"].([]any); ok && len(mockResponses) > 0 {
+		client = parseMockResponses(mockResponses)
+	} else if mockResp, ok := payload["mock_response"].(string); ok && mockResp != "" {
+		client = agent.NewMockLLMClient(agent.CompletionResponse{Content: mockResp})
+	} else if client == nil {
+		// Default fallback mock response
+		client = agent.NewMockLLMClient(agent.CompletionResponse{
+			Content: fmt.Sprintf("Agent executed task with prompt: %s", prompt),
+		})
 	}
 
 	// 3. Configure agent runner with guardrails
@@ -172,5 +170,9 @@ func parseMockResponses(raw []any) agent.LLMClient {
 			responses = append(responses, resp)
 		}
 	}
-	return agent.NewMockLLMClient(responses...)
+	mock := agent.NewMockLLMClient(responses...)
+	if len(responses) > 0 {
+		mock.SetFallback(responses[len(responses)-1])
+	}
+	return mock
 }
