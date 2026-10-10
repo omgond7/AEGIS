@@ -6,6 +6,7 @@ import com.aegis.dto.dashboard.DashboardTimelineItem;
 import com.aegis.dto.response.WorkerResponse;
 import com.aegis.service.DashboardService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,6 +23,7 @@ import java.util.List;
  * - GET /api/v1/dashboard/queue    - Depth by priority, by type
  * - GET /api/v1/dashboard/timeline - Last 50 task attempts
  */
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/dashboard")
 @RequiredArgsConstructor
@@ -31,6 +33,7 @@ public class DashboardController {
 
     @GetMapping("/stats")
     public ResponseEntity<DashboardStatsResponse> getStats() {
+        log.info("Fetching operational statistics for dashboard");
         return ResponseEntity.ok(dashboardService.getStats());
     }
 
