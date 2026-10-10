@@ -180,6 +180,9 @@ public interface TaskRepository extends CrudRepository<Task, UUID>, TaskReposito
     @Query(value = "SELECT status, COUNT(*) as cnt FROM tasks WHERE workflow_id = :workflowId GROUP BY status", rowMapperClass = org.springframework.jdbc.core.ColumnMapRowMapper.class)
     List<Map<String, Object>> countByStatusForWorkflow(@Param("workflowId") UUID workflowId);
 
+    @Query(value = "SELECT status, COUNT(*) as cnt FROM tasks GROUP BY status", rowMapperClass = org.springframework.jdbc.core.ColumnMapRowMapper.class)
+    List<Map<String, Object>> countAllByStatus();
+
     @Query("SELECT COUNT(*) FROM tasks WHERE status = 'QUEUED'")
     int getQueueDepth();
 
