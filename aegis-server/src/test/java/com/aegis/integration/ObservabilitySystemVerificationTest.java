@@ -9,7 +9,6 @@ import com.aegis.engine.MonitorEngine;
 import com.aegis.metrics.AegisMetrics;
 import com.aegis.model.enums.TaskStatus;
 import com.aegis.model.enums.TaskType;
-import com.aegis.model.enums.WorkerStatus;
 import com.aegis.model.enums.WorkflowStatus;
 import com.aegis.service.DispatcherService;
 import com.aegis.service.WorkerRegistryService;
@@ -24,7 +23,6 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
 
-import java.time.Instant;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
