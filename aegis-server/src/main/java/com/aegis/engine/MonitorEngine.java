@@ -9,9 +9,11 @@ import com.aegis.repository.IdempotencyRepository;
 import com.aegis.repository.TaskAttemptRepository;
 import com.aegis.repository.TaskRepository;
 import com.aegis.repository.WorkerRepository;
-import lombok.RequiredArgsConstructor;
+import com.aegis.metrics.AegisMetrics;
+import com.aegis.model.enums.TaskStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -24,7 +26,6 @@ import java.util.List;
  * execution timeout enforcement, worker health monitoring, and idempotency key cleanup.
  */
 @Component
-@RequiredArgsConstructor
 public class MonitorEngine {
 
     private static final Logger log = LoggerFactory.getLogger(MonitorEngine.class);
@@ -35,6 +36,35 @@ public class MonitorEngine {
     private final DeadLetterRepository deadLetterRepository;
     private final IdempotencyRepository idempotencyRepository;
     private final AegisProperties properties;
+    private final AegisMetrics aegisMetrics;
+
+    public MonitorEngine(
+            TaskRepository taskRepository,
+            WorkerRepository workerRepository,
+            TaskAttemptRepository taskAttemptRepository,
+            DeadLetterRepository deadLetterRepository,
+            IdempotencyRepository idempotencyRepository,
+            AegisProperties properties) {
+        this(taskRepository, workerRepository, taskAttemptRepository, deadLetterRepository, idempotencyRepository, properties, null);
+    }
+
+    @Autowired
+    public MonitorEngine(
+            TaskRepository taskRepository,
+            WorkerRepository workerRepository,
+            TaskAttemptRepository taskAttemptRepository,
+            DeadLetterRepository deadLetterRepository,
+            IdempotencyRepository idempotencyRepository,
+            AegisProperties properties,
+            AegisMetrics aegisMetrics) {
+        this.taskRepository = taskRepository;
+        this.workerRepository = workerRepository;
+        this.taskAttemptRepository = taskAttemptRepository;
+        this.deadLetterRepository = deadLetterRepository;
+        this.idempotencyRepository = idempotencyRepository;
+        this.properties = properties;
+        this.aegisMetrics = aegisMetrics;
+    }
 
     @Scheduled(fixedDelayString = "${aegis.monitor.interval:10000}")
     public void tick() {
@@ -100,6 +130,9 @@ public class MonitorEngine {
                 } else {
                     int updated = taskRepository.deadLetterTimedOutTask(t.getId(), errorMsg);
                     if (updated > 0) {
+                        if (aegisMetrics != null) {
+                            aegisMetrics.recordDeadLetter();
+                        }
                         int totalAttempts = t.getRetryCount() + 1;
                         String reason = DeadLetterReasons.timeoutExhaustion(totalAttempts, t.getMaxRetries());
                         DeadLetterEntry dlqEntry = DeadLetterEntry.builder()
@@ -128,6 +161,14 @@ public class MonitorEngine {
     public List<Task> reclaimExpiredLeases() {
         try {
             List<Task> reclaimed = taskRepository.reclaimExpiredLeases();
+            if (!reclaimed.isEmpty() && aegisMetrics != null) {
+                aegisMetrics.recordLeaseExpiration(reclaimed.size());
+                for (Task t : reclaimed) {
+                    if (t.getStatus() == TaskStatus.DEAD_LETTERED) {
+                        aegisMetrics.recordDeadLetter();
+                    }
+                }
+            }
             for (Task t : reclaimed) {
                 log.info("Reclaimed expired lease: task={} workflow={} worker={}",
                         t.getId(), t.getWorkflowId(), t.getWorkerId());
@@ -148,6 +189,9 @@ public class MonitorEngine {
             int count = workerRepository.markStaleOffline(thresholdMs);
             if (count > 0) {
                 log.info("Marked {} stale workers offline", count);
+            }
+            if (aegisMetrics != null) {
+                aegisMetrics.setActiveWorkers(workerRepository.countActive());
             }
             return count;
         } catch (Exception e) {

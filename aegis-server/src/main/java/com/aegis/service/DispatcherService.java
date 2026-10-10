@@ -15,6 +15,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +24,7 @@ import com.aegis.model.DeadLetterEntry;
 import com.aegis.model.DeadLetterReasons;
 import com.aegis.repository.DeadLetterRepository;
 
+import com.aegis.metrics.AegisMetrics;
 import com.aegis.model.IdempotencyKey;
 import com.aegis.ratelimit.RateLimiter;
 
@@ -31,7 +33,6 @@ import java.time.Instant;
 import java.util.*;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class DispatcherService {
 
@@ -44,6 +45,38 @@ public class DispatcherService {
     private final IdempotencyService idempotencyService;
     private final ObjectMapper objectMapper;
     private final RateLimiter rateLimiter;
+    private final AegisMetrics aegisMetrics;
+
+    public DispatcherService(
+            SkipLockedTaskQueue queue,
+            TaskRepository taskRepository,
+            TaskAttemptRepository attemptRepository,
+            DeadLetterRepository deadLetterRepository,
+            IdempotencyService idempotencyService,
+            ObjectMapper objectMapper,
+            RateLimiter rateLimiter) {
+        this(queue, taskRepository, attemptRepository, deadLetterRepository, idempotencyService, objectMapper, rateLimiter, null);
+    }
+
+    @Autowired
+    public DispatcherService(
+            SkipLockedTaskQueue queue,
+            TaskRepository taskRepository,
+            TaskAttemptRepository attemptRepository,
+            DeadLetterRepository deadLetterRepository,
+            IdempotencyService idempotencyService,
+            ObjectMapper objectMapper,
+            RateLimiter rateLimiter,
+            AegisMetrics aegisMetrics) {
+        this.queue = queue;
+        this.taskRepository = taskRepository;
+        this.attemptRepository = attemptRepository;
+        this.deadLetterRepository = deadLetterRepository;
+        this.idempotencyService = idempotencyService;
+        this.objectMapper = objectMapper;
+        this.rateLimiter = rateLimiter;
+        this.aegisMetrics = aegisMetrics;
+    }
 
     /**
      * Claims a task for the specified worker matching any of the given task types.
@@ -52,9 +85,15 @@ public class DispatcherService {
      */
     @Transactional
     public Optional<Task> claimTask(UUID workerId, List<TaskType> types) {
+        long start = System.currentTimeMillis();
         Optional<Task> claimed = queue.claim(workerId, types);
         if (claimed.isEmpty()) {
             return Optional.empty();
+        }
+
+        long elapsed = System.currentTimeMillis() - start;
+        if (aegisMetrics != null) {
+            aegisMetrics.recordClaimLatency(elapsed);
         }
 
         Task task = claimed.get();
@@ -74,6 +113,12 @@ public class DispatcherService {
                 task.setResult(cachedResult);
                 task.setCompletedAt(Instant.now());
 
+                if (aegisMetrics != null) {
+                    aegisMetrics.recordTaskClaimed();
+                    aegisMetrics.recordTaskCompleted();
+                    aegisMetrics.setQueueDepth(queue.getQueueDepth());
+                }
+
                 log.info("Task {} claimed with existing idempotency key '{}'; completed immediately with cached result",
                         task.getId(), task.getIdempotencyKey());
                 return Optional.of(task);
@@ -87,11 +132,19 @@ public class DispatcherService {
                     : DEFAULT_RATE_LIMIT_PER_SECOND;
 
             if (!rateLimiter.allow(task.getRateLimitKey(), maxPerSecond)) {
+                if (aegisMetrics != null) {
+                    aegisMetrics.recordRateLimitRejection(task.getRateLimitKey());
+                }
                 log.info("Task {} throttled by rate limit key '{}' (limit: {}/sec); releasing claim to QUEUED",
                         task.getId(), task.getRateLimitKey(), maxPerSecond);
                 taskRepository.releaseClaim(task.getId(), task.getLeaseId(), Instant.now().plusSeconds(1));
                 return Optional.empty();
             }
+        }
+
+        if (aegisMetrics != null) {
+            aegisMetrics.recordTaskClaimed();
+            aegisMetrics.setQueueDepth(queue.getQueueDepth());
         }
 
         return Optional.of(task);
@@ -204,11 +257,19 @@ public class DispatcherService {
             throw new LeaseExpiredException("Task lease has expired or invalid lease ID: " + leaseId);
         }
 
+        if (aegisMetrics != null) {
+            aegisMetrics.recordTaskCompleted();
+            aegisMetrics.setQueueDepth(queue.getQueueDepth());
+        }
+
         attemptRepository.findLatestByTaskId(taskId).ifPresent(att -> {
             att.setStatus("SUCCEEDED");
             att.setCompletedAt(Instant.now());
             att.setResult(result != null ? result : Collections.emptyMap());
             attemptRepository.save(att);
+            if (aegisMetrics != null && att.getStartedAt() != null) {
+                aegisMetrics.recordExecutionDuration(Duration.between(att.getStartedAt(), Instant.now()));
+            }
         });
 
         if (task.getIdempotencyKey() != null && !task.getIdempotencyKey().isBlank()) {
@@ -243,12 +304,18 @@ public class DispatcherService {
             Instant queuedAt = Instant.now().plus(backoff);
             updated = taskRepository.retryTask(taskId, leaseId, queuedAt, errorMsg);
             if (updated > 0) {
+                if (aegisMetrics != null) {
+                    aegisMetrics.recordRetry();
+                }
                 log.info("Task {} failed (attempt {}/{}); re-queued with {} backoff at {}",
                         taskId, task.getRetryCount() + 1, task.getMaxRetries(), backoff, queuedAt);
             }
         } else {
             updated = taskRepository.deadLetterTask(taskId, leaseId, errorMsg);
             if (updated > 0) {
+                if (aegisMetrics != null) {
+                    aegisMetrics.recordDeadLetter();
+                }
                 int totalAttempts = task.getRetryCount() + 1;
                 String reason = DeadLetterReasons.retryExhaustion(totalAttempts, task.getMaxRetries());
                 DeadLetterEntry dlqEntry = DeadLetterEntry.builder()
@@ -269,6 +336,11 @@ public class DispatcherService {
 
         if (updated == 0) {
             throw new LeaseExpiredException("Task lease has expired or invalid lease ID: " + leaseId);
+        }
+
+        if (aegisMetrics != null) {
+            aegisMetrics.recordTaskFailed();
+            aegisMetrics.setQueueDepth(queue.getQueueDepth());
         }
 
         attemptRepository.findLatestByTaskId(taskId).ifPresent(att -> {
