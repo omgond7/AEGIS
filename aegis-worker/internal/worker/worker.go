@@ -56,6 +56,7 @@ func NewWorker(cfg *config.Config, logger *slog.Logger) *Worker {
 	reg := executor.NewRegistry()
 	reg.Register(executor.NewStandardExecutor())
 	reg.Register(executor.NewAgentExecutor(nil, nil, logger))
+	reg.Register(executor.NewApprovalExecutor(c, 5*time.Second, logger))
 
 	return &Worker{
 		cfg:       cfg,
@@ -290,10 +291,15 @@ func (w *Worker) processTask(ctx context.Context, task *model.Task) {
 	// Step 2: Establish task execution deadline
 	timeout := time.Duration(task.TimeoutSeconds) * time.Second
 	if timeout <= 0 {
-		timeout = 5 * time.Minute
+		if task.Type == model.TaskTypeApproval {
+			timeout = 3600 * time.Second // 1 hour heartbeat/execution window for approval tasks
+		} else {
+			timeout = 5 * time.Minute
+		}
 	}
 	taskCtx, taskCancel := context.WithTimeout(ctx, timeout)
 	defer taskCancel()
+	taskCtx = executor.ContextWithTaskID(taskCtx, task.ID)
 
 	// Step 3: Watch for lease loss to abort task execution immediately
 	go func() {
@@ -327,7 +333,20 @@ func (w *Worker) processTask(ctx context.Context, task *model.Task) {
 	}
 
 	// Step 6: Execute task logic
-	result, err := exec.Execute(taskCtx, task.Payload)
+	payload := task.Payload
+	if payload == nil {
+		payload = make(map[string]any)
+	}
+	if _, ok := payload["task_id"]; !ok {
+		cp := make(map[string]any, len(payload)+1)
+		for k, v := range payload {
+			cp[k] = v
+		}
+		cp["task_id"] = task.ID
+		payload = cp
+	}
+
+	result, err := exec.Execute(taskCtx, payload)
 	if err != nil {
 		// If execution was aborted because the lease was lost, drop the task gracefully without calling FailTask
 		select {
@@ -341,6 +360,10 @@ func (w *Worker) processTask(ctx context.Context, task *model.Task) {
 		}
 
 		w.logger.Warn("task execution failed", "task_id", task.ID, "error", err)
+		if task.Type == model.TaskTypeApproval {
+			w.logger.Info("approval task finalized with rejection", "task_id", task.ID)
+			return
+		}
 		if failErr := w.client.FailTask(ctx, task.ID, task.LeaseID, err.Error()); failErr != nil {
 			w.logger.Error("failed to mark task as failed on server", "task_id", task.ID, "error", failErr)
 		}
@@ -359,7 +382,12 @@ func (w *Worker) processTask(ctx context.Context, task *model.Task) {
 	}
 
 	w.logger.Info("task execution completed successfully", "task_id", task.ID)
+	if task.Type == model.TaskTypeApproval {
+		w.logger.Info("approval task finalized with approval", "task_id", task.ID)
+		return
+	}
 	if compErr := w.client.CompleteTask(ctx, task.ID, task.LeaseID, result); compErr != nil {
 		w.logger.Error("failed to mark task as completed on server", "task_id", task.ID, "error", compErr)
 	}
+
 }

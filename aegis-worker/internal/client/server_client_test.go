@@ -165,3 +165,78 @@ func TestServerClient_WorkerID(t *testing.T) {
 		t.Fatalf("expected 'w-test-123', got %s", c.WorkerID())
 	}
 }
+
+func TestServerClient_GetTask(t *testing.T) {
+	c, server := setupTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/tasks/task-999" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(model.Task{
+			ID:     "task-999",
+			Name:   "approval-gate",
+			Type:   model.TaskTypeApproval,
+			Status: model.TaskStatusRunning,
+		})
+	})
+	defer server.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	task, err := c.GetTask(ctx, "task-999")
+	if err != nil {
+		t.Fatalf("expected no error, got: %v", err)
+	}
+	if task.ID != "task-999" || task.Status != model.TaskStatusRunning {
+		t.Fatalf("unexpected task returned: %+v", task)
+	}
+}
+
+func TestServerClient_ApproveAndRejectTask(t *testing.T) {
+	c, server := setupTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		switch r.URL.Path {
+		case "/api/v1/tasks/t-appr/approve":
+			w.WriteHeader(http.StatusOK)
+			json.NewEncoder(w).Encode(model.Task{
+				ID:     "t-appr",
+				Status: model.TaskStatusSucceeded,
+			})
+		case "/api/v1/tasks/t-rej/reject":
+			w.WriteHeader(http.StatusOK)
+			json.NewEncoder(w).Encode(model.Task{
+				ID:           "t-rej",
+				Status:       model.TaskStatusFailed,
+				ErrorMessage: "rejected by manager",
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+	defer server.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	apprTask, err := c.ApproveTask(ctx, "t-appr")
+	if err != nil {
+		t.Fatalf("expected no error approving task, got: %v", err)
+	}
+	if apprTask.Status != model.TaskStatusSucceeded {
+		t.Errorf("expected SUCCEEDED status, got: %s", apprTask.Status)
+	}
+
+	rejTask, err := c.RejectTask(ctx, "t-rej")
+	if err != nil {
+		t.Fatalf("expected no error rejecting task, got: %v", err)
+	}
+	if rejTask.Status != model.TaskStatusFailed || rejTask.ErrorMessage != "rejected by manager" {
+		t.Errorf("expected FAILED status with error message, got: %+v", rejTask)
+	}
+}
+

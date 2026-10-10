@@ -229,3 +229,37 @@ func (c *ServerClient) GetTaskAttempts(ctx context.Context, taskID string) ([]Ta
 	}
 	return attempts, nil
 }
+
+// GetTask queries GET /api/v1/tasks/{id} to retrieve current task state.
+func (c *ServerClient) GetTask(ctx context.Context, taskID string) (*model.Task, error) {
+	path := fmt.Sprintf("/api/v1/tasks/%s", taskID)
+	var task model.Task
+	err := c.doRequest(ctx, http.MethodGet, path, nil, &task)
+	if err != nil {
+		return nil, err
+	}
+	return &task, nil
+}
+
+// ApproveTask sends POST /api/v1/tasks/{id}/approve to approve an approval gate task.
+func (c *ServerClient) ApproveTask(ctx context.Context, taskID string) (*model.Task, error) {
+	path := fmt.Sprintf("/api/v1/tasks/%s/approve", taskID)
+	var task model.Task
+	err := c.doRequest(ctx, http.MethodPost, path, nil, &task)
+	if err != nil {
+		return nil, err
+	}
+	return &task, nil
+}
+
+// RejectTask sends POST /api/v1/tasks/{id}/reject to reject an approval gate task.
+func (c *ServerClient) RejectTask(ctx context.Context, taskID string) (*model.Task, error) {
+	path := fmt.Sprintf("/api/v1/tasks/%s/reject", taskID)
+	var task model.Task
+	err := c.doRequest(ctx, http.MethodPost, path, nil, &task)
+	if err != nil {
+		return nil, err
+	}
+	return &task, nil
+}
+
