@@ -1,4 +1,4 @@
-.PHONY: build build-server build-worker build-cli test test-server test-worker run stop demo demo-recovery demo-partition chaos benchmark clean
+.PHONY: build build-server build-worker build-cli test test-server test-worker test-cli run stop demo demo-recovery demo-partition chaos benchmark clean
 
 build: build-server build-worker build-cli
 
@@ -11,13 +11,16 @@ build-worker:
 build-cli:
 	cd aegis-cli && CGO_ENABLED=0 go build -o ../bin/aegis-cli ./cmd/cli
 
-test: test-server test-worker
+test: test-server test-worker test-cli
 
 test-server:
 	cd aegis-server && ./mvnw test
 
 test-worker:
 	cd aegis-worker && go test ./... -v -count=1
+
+test-cli:
+	cd aegis-cli && go test ./... -v -count=1
 
 run:
 	docker compose up --build -d

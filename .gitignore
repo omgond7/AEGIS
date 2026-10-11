@@ -20,6 +20,8 @@ bin/
 /aegis-worker/worker
 /aegis
 /aegis-cli/aegis
+/aegis-cli/cli
+/aegis-cli/aegis-cli
 aegis-worker/vendor/
 aegis-cli/vendor/
 
