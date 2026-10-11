@@ -1,4 +1,4 @@
-.PHONY: build build-server build-worker build-cli test test-server test-worker run stop demo demo-recovery chaos clean
+.PHONY: build build-server build-worker build-cli test test-server test-worker run stop demo demo-recovery demo-partition chaos clean
 
 build: build-server build-worker build-cli
 
@@ -30,6 +30,9 @@ demo:
 
 demo-recovery:
 	./scripts/demo_recovery.sh
+
+demo-partition:
+	./scripts/demo_partition.sh
 
 chaos:
 	./scripts/chaos.sh
