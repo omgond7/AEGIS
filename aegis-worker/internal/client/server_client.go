@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/omgond7/AEGIS/aegis-worker/internal/model"
@@ -262,4 +263,41 @@ func (c *ServerClient) RejectTask(ctx context.Context, taskID string) (*model.Ta
 	}
 	return &task, nil
 }
+
+// ListDLQ queries /api/v1/dlq (with fallback to /api/v1/dead-letter) for dead-lettered tasks.
+func (c *ServerClient) ListDLQ(ctx context.Context, workflowID string) ([]DeadLetterResponse, error) {
+	path := "/api/v1/dlq"
+	if workflowID != "" {
+		path += "?workflow_id=" + url.QueryEscape(workflowID)
+	}
+	var resp []DeadLetterResponse
+	err := c.doRequest(ctx, http.MethodGet, path, nil, &resp)
+	if err != nil {
+		fallbackPath := "/api/v1/dead-letter"
+		if workflowID != "" {
+			fallbackPath += "?workflow_id=" + url.QueryEscape(workflowID)
+		}
+		if errFallback := c.doRequest(ctx, http.MethodGet, fallbackPath, nil, &resp); errFallback == nil {
+			return resp, nil
+		}
+		return nil, err
+	}
+	return resp, nil
+}
+
+// RetryDLQ triggers replay of a dead-lettered task via POST /api/v1/dlq/{id}/retry.
+func (c *ServerClient) RetryDLQ(ctx context.Context, dlqID string) (*model.Task, error) {
+	path := fmt.Sprintf("/api/v1/dlq/%s/retry", dlqID)
+	var task model.Task
+	err := c.doRequest(ctx, http.MethodPost, path, nil, &task)
+	if err != nil {
+		fallbackPath := fmt.Sprintf("/api/v1/dead-letter/%s/retry", dlqID)
+		if errFallback := c.doRequest(ctx, http.MethodPost, fallbackPath, nil, &task); errFallback == nil {
+			return &task, nil
+		}
+		return nil, err
+	}
+	return &task, nil
+}
+
 

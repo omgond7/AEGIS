@@ -366,10 +366,19 @@ func TestAgent_EndToEndWorkerExecution(t *testing.T) {
 		t.Fatalf("failed to start worker: %v", err)
 	}
 
-	// In the background, approve Task 4 after 60ms of waiting (demonstrating suspension + approval)
+	// In the background, approve Task 4 once claimed and waiting (demonstrating suspension + approval)
 	var approvalDelivered atomic.Bool
 	go func() {
-		time.Sleep(60 * time.Millisecond)
+		for i := 0; i < 100; i++ {
+			time.Sleep(10 * time.Millisecond)
+			state.mu.Lock()
+			t4Active := state.tasks["approval-gate-deploy"].Status == model.TaskStatusRunning || state.tasks["approval-gate-deploy"].Status == model.TaskStatusLeased
+			state.mu.Unlock()
+			if t4Active {
+				break
+			}
+		}
+		time.Sleep(30 * time.Millisecond)
 		apiClient := w.Client()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()

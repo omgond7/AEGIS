@@ -34,11 +34,26 @@ type FailTaskRequest struct {
 }
 
 type CreateTaskRequest struct {
-	Name      string         `json:"name"`
-	Type      string         `json:"type,omitempty"`
-	Priority  int            `json:"priority,omitempty"`
-	Payload   map[string]any `json:"payload,omitempty"`
-	DependsOn []string       `json:"depends_on,omitempty"`
+	Name               string         `json:"name"`
+	Type               string         `json:"type,omitempty"`
+	Priority           int            `json:"priority,omitempty"`
+	Payload            map[string]any `json:"payload,omitempty"`
+	DependsOn          []string       `json:"depends_on,omitempty"`
+	MaxRetries         *int           `json:"max_retries,omitempty"`
+	RateLimitKey       string         `json:"rate_limit_key,omitempty"`
+	RateLimitPerSecond *int           `json:"rate_limit_per_second,omitempty"`
+}
+
+type DeadLetterResponse struct {
+	ID              string         `json:"id"`
+	TaskID          string         `json:"task_id"`
+	WorkflowID      string         `json:"workflow_id"`
+	TaskName        string         `json:"task_name"`
+	Reason          string         `json:"reason"`
+	LastError       string         `json:"last_error,omitempty"`
+	TotalAttempts   int            `json:"total_attempts"`
+	OriginalPayload map[string]any `json:"original_payload,omitempty"`
+	DeadLetteredAt  string         `json:"dead_lettered_at,omitempty"`
 }
 
 type CreateWorkflowRequest struct {
