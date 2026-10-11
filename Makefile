@@ -1,4 +1,4 @@
-.PHONY: build build-server build-worker build-cli test test-server test-worker run stop demo demo-recovery demo-partition chaos clean
+.PHONY: build build-server build-worker build-cli test test-server test-worker run stop demo demo-recovery demo-partition chaos benchmark clean
 
 build: build-server build-worker build-cli
 
@@ -36,6 +36,9 @@ demo-partition:
 
 chaos:
 	./scripts/chaos.sh
+
+benchmark:
+	./scripts/benchmark.sh
 
 clean:
 	rm -rf bin/ aegis-server/target/
