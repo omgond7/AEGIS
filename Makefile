@@ -1,4 +1,4 @@
-.PHONY: build build-server build-worker build-cli test test-server test-worker run stop demo chaos clean
+.PHONY: build build-server build-worker build-cli test test-server test-worker run stop demo demo-recovery chaos clean
 
 build: build-server build-worker build-cli
 
@@ -27,6 +27,9 @@ stop:
 
 demo:
 	./scripts/demo.sh
+
+demo-recovery:
+	./scripts/demo_recovery.sh
 
 chaos:
 	./scripts/chaos.sh
