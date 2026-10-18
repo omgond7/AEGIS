@@ -33,7 +33,7 @@ services:
       - "8080:8080"
     environment:
       SPRING_PROFILES_ACTIVE: docker
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/aegis
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/aegis?stringtype=unspecified
       SPRING_DATASOURCE_USERNAME: aegis
       SPRING_DATASOURCE_PASSWORD: aegis
       SPRING_DATA_REDIS_HOST: redis
