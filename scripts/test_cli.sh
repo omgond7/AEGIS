@@ -58,32 +58,32 @@ sample_wf = {
     "description": "Diamond DAG",
     "status": "RUNNING",
     "priority": 5,
-    "totalTasks": 2,
-    "createdAt": "2026-10-11T10:00:00Z"
+    "total_tasks": 2,
+    "created_at": "2026-10-11T10:00:00Z"
 }
 
 sample_tasks = [
     {
         "id": "22222222-2222-2222-2222-222222222222",
-        "workflowId": "11111111-1111-1111-1111-111111111111",
+        "workflow_id": "11111111-1111-1111-1111-111111111111",
         "name": "extract-data",
         "type": "HTTP",
         "status": "COMPLETED",
         "priority": 5,
-        "retryCount": 0,
-        "maxRetries": 3,
-        "dependsOn": []
+        "retry_count": 0,
+        "max_retries": 3,
+        "depends_on": []
     },
     {
         "id": "33333333-3333-3333-3333-333333333333",
-        "workflowId": "11111111-1111-1111-1111-111111111111",
+        "workflow_id": "11111111-1111-1111-1111-111111111111",
         "name": "load-data",
         "type": "SHELL",
         "status": "RUNNING",
         "priority": 5,
-        "retryCount": 1,
-        "maxRetries": 3,
-        "dependsOn": ["extract-data"]
+        "retry_count": 1,
+        "max_retries": 3,
+        "depends_on": ["extract-data"]
     }
 ]
 
@@ -93,21 +93,21 @@ sample_workers = [
         "name": "worker-agent-alpha",
         "status": "ACTIVE",
         "capabilities": ["HTTP", "SHELL"],
-        "maxConcurrency": 10,
-        "currentTasks": 2,
-        "lastHeartbeatAt": "2026-10-11T10:05:00Z"
+        "max_concurrency": 10,
+        "current_tasks": 2,
+        "last_heartbeat_at": "2026-10-11T10:05:00Z"
     }
 ]
 
 sample_dlq = [
     {
         "id": "dlq-entry-1",
-        "taskId": "task-failed-99",
-        "workflowId": "11111111-1111-1111-1111-111111111111",
-        "taskName": "corrupted-task",
+        "task_id": "task-failed-99",
+        "workflow_id": "11111111-1111-1111-1111-111111111111",
+        "task_name": "corrupted-task",
         "reason": "MaxRetriesExceeded",
-        "totalAttempts": 4,
-        "deadLetteredAt": "2026-10-11T10:02:00Z"
+        "total_attempts": 4,
+        "dead_lettered_at": "2026-10-11T10:02:00Z"
     }
 ]
 
@@ -124,7 +124,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             wf_detail = {
                 "workflow": sample_wf,
                 "tasks": sample_tasks,
-                "taskStatusCounts": {"COMPLETED": 1, "RUNNING": 1}
+                "task_status_counts": {"COMPLETED": 1, "RUNNING": 1}
             }
             self.wfile.write(json.dumps(wf_detail).encode("utf-8"))
         elif path == "/api/v1/workers":
@@ -149,7 +149,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             resp = {
                 "workflow": created,
                 "tasks": sample_tasks,
-                "taskStatusCounts": {"PENDING": 2}
+                "task_status_counts": {"PENDING": 2}
             }
             self.wfile.write(json.dumps(resp).encode("utf-8"))
         elif "/start" in self.path:

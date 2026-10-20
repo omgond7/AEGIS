@@ -1,4 +1,4 @@
-.PHONY: build build-server build-worker build-cli test test-server test-worker test-cli run stop demo demo-recovery demo-partition chaos benchmark system-test e2e clean
+.PHONY: build build-server build-worker build-cli test test-server test-worker test-cli run stop demo demo-recovery demo-partition demo-fencing chaos benchmark system-test e2e clean
 
 build: build-server build-worker build-cli
 
@@ -36,6 +36,9 @@ demo-recovery:
 
 demo-partition:
 	./scripts/demo_partition.sh
+
+demo-fencing:
+	./scripts/demo_fencing.sh
 
 chaos:
 	./scripts/chaos.sh

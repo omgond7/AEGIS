@@ -17,38 +17,38 @@ type WorkflowResponse struct {
 	Status      string         `json:"status"`
 	Priority    int            `json:"priority"`
 	Metadata    map[string]any `json:"metadata,omitempty"`
-	CreatedAt   *time.Time     `json:"createdAt,omitempty"`
-	UpdatedAt   *time.Time     `json:"updatedAt,omitempty"`
-	StartedAt   *time.Time     `json:"startedAt,omitempty"`
-	CompletedAt *time.Time     `json:"completedAt,omitempty"`
-	TotalTasks  int            `json:"totalTasks"`
+	CreatedAt   *time.Time     `json:"created_at,omitempty"`
+	UpdatedAt   *time.Time     `json:"updated_at,omitempty"`
+	StartedAt   *time.Time     `json:"started_at,omitempty"`
+	CompletedAt *time.Time     `json:"completed_at,omitempty"`
+	TotalTasks  int            `json:"total_tasks"`
 }
 
 // TaskResponse mirrors com.aegis.dto.response.TaskResponse
 type TaskResponse struct {
 	ID           string         `json:"id"`
-	WorkflowID   string         `json:"workflowId"`
+	WorkflowID   string         `json:"workflow_id"`
 	Name         string         `json:"name"`
 	Type         string         `json:"type"`
 	Status       string         `json:"status"`
 	Priority     int            `json:"priority"`
 	Payload      map[string]any `json:"payload,omitempty"`
 	Result       map[string]any `json:"result,omitempty"`
-	ErrorMessage string         `json:"errorMessage,omitempty"`
-	DependsOn    []string       `json:"dependsOn,omitempty"`
-	RetryCount   int            `json:"retryCount"`
-	MaxRetries   int            `json:"maxRetries"`
-	CreatedAt    *time.Time     `json:"createdAt,omitempty"`
-	UpdatedAt    *time.Time     `json:"updatedAt,omitempty"`
-	StartedAt    *time.Time     `json:"startedAt,omitempty"`
-	CompletedAt  *time.Time     `json:"completedAt,omitempty"`
+	ErrorMessage string         `json:"error_message,omitempty"`
+	DependsOn    []string       `json:"depends_on,omitempty"`
+	RetryCount   int            `json:"retry_count"`
+	MaxRetries   int            `json:"max_retries"`
+	CreatedAt    *time.Time     `json:"created_at,omitempty"`
+	UpdatedAt    *time.Time     `json:"updated_at,omitempty"`
+	StartedAt    *time.Time     `json:"started_at,omitempty"`
+	CompletedAt  *time.Time     `json:"completed_at,omitempty"`
 }
 
 // WorkflowDetailResponse mirrors com.aegis.dto.response.WorkflowDetailResponse
 type WorkflowDetailResponse struct {
 	Workflow         WorkflowResponse `json:"workflow"`
 	Tasks            []TaskResponse   `json:"tasks"`
-	TaskStatusCounts map[string]int   `json:"taskStatusCounts,omitempty"`
+	TaskStatusCounts map[string]int   `json:"task_status_counts,omitempty"`
 }
 
 // WorkerResponse mirrors com.aegis.dto.response.WorkerResponse
@@ -57,23 +57,23 @@ type WorkerResponse struct {
 	Name            string     `json:"name"`
 	Status          string     `json:"status"`
 	Capabilities    []string   `json:"capabilities"`
-	MaxConcurrency  int        `json:"maxConcurrency"`
-	CurrentTasks    int        `json:"currentTasks"`
-	RegisteredAt    *time.Time `json:"registeredAt,omitempty"`
-	LastHeartbeatAt *time.Time `json:"lastHeartbeatAt,omitempty"`
+	MaxConcurrency  int        `json:"max_concurrency"`
+	CurrentTasks    int        `json:"current_tasks"`
+	RegisteredAt    *time.Time `json:"registered_at,omitempty"`
+	LastHeartbeatAt *time.Time `json:"last_heartbeat_at,omitempty"`
 }
 
 // DeadLetterResponse mirrors com.aegis.dto.response.DeadLetterResponse
 type DeadLetterResponse struct {
 	ID              string         `json:"id"`
-	TaskID          string         `json:"taskId"`
-	WorkflowID      string         `json:"workflowId"`
-	TaskName        string         `json:"taskName"`
+	TaskID          string         `json:"task_id"`
+	WorkflowID      string         `json:"workflow_id"`
+	TaskName        string         `json:"task_name"`
 	Reason          string         `json:"reason"`
-	LastError       string         `json:"lastError,omitempty"`
-	TotalAttempts   int            `json:"totalAttempts"`
-	OriginalPayload map[string]any `json:"originalPayload,omitempty"`
-	DeadLetteredAt  *time.Time     `json:"deadLetteredAt,omitempty"`
+	LastError       string         `json:"last_error,omitempty"`
+	TotalAttempts   int            `json:"total_attempts"`
+	OriginalPayload map[string]any `json:"original_payload,omitempty"`
+	DeadLetteredAt  *time.Time     `json:"dead_lettered_at,omitempty"`
 }
 
 func formatTime(t *time.Time) string {

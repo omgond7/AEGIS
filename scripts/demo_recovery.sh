@@ -131,7 +131,7 @@ create_demo_workflow() {
     # Build 20 tasks JSON
     local tasks_json="["
     for i in $(seq 1 "$count"); do
-        tasks_json="${tasks_json}{\"name\":\"batch-task-${i}\",\"type\":\"STANDARD\",\"payload\":{\"sleep_ms\":${sleep_ms}},\"maxRetries\":3,\"timeoutSeconds\":60,\"heartbeatTimeoutSeconds\":${HEARTBEAT_TIMEOUT}}"
+        tasks_json="${tasks_json}{\"name\":\"batch-task-${i}\",\"type\":\"STANDARD\",\"payload\":{\"sleep_ms\":${sleep_ms}},\"max_retries\":3,\"timeout_seconds\":60,\"heartbeat_timeout_seconds\":${HEARTBEAT_TIMEOUT}}"
         if [ "$i" -lt "$count" ]; then
             tasks_json="${tasks_json},"
         fi

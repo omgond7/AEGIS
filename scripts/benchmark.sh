@@ -384,7 +384,7 @@ run_recovery_time_benchmark() {
     if [ "$SIMULATE_MODE" = false ] && check_docker && check_server_healthy; then
         # Live failover measurement with dynamic canary task verification
         log_info "Creating canary task with lease timeout for verifiable recovery measurement..."
-        local canary_payload="{\"name\":\"bench-canary-recovery\",\"priority\":100,\"tasks\":[{\"name\":\"canary-recovery-task\",\"type\":\"STANDARD\",\"payload\":{\"sleep_ms\":10000},\"heartbeatTimeoutSeconds\":5,\"timeoutSeconds\":60}]}"
+        local canary_payload="{\"name\":\"bench-canary-recovery\",\"priority\":100,\"tasks\":[{\"name\":\"canary-recovery-task\",\"type\":\"STANDARD\",\"payload\":{\"sleep_ms\":10000},\"heartbeat_timeout_seconds\":5,\"timeout_seconds\":60}]}"
         local canary_resp
         canary_resp=$(curl -s -X POST "${AEGIS_SERVER_URL}/api/v1/workflows" -H "Content-Type: application/json" -d "$canary_payload" 2>/dev/null || echo "")
         local canary_wid

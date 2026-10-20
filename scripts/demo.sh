@@ -167,19 +167,19 @@ run_demo_1_etl() {
             {
                 "name": "transform-a",
                 "type": "STANDARD",
-                "dependsOn": ["extract"],
+                "depends_on": ["extract"],
                 "payload": {"operation": "dedup_and_cleanse", "strict_mode": true, "sleep_ms": 150}
             },
             {
                 "name": "transform-b",
                 "type": "STANDARD",
-                "dependsOn": ["extract"],
+                "depends_on": ["extract"],
                 "payload": {"operation": "currency_conversion_and_fx", "base_ccy": "USD", "sleep_ms": 150}
             },
             {
                 "name": "load",
                 "type": "STANDARD",
-                "dependsOn": ["transform-a", "transform-b"],
+                "depends_on": ["transform-a", "transform-b"],
                 "payload": {"target": "snowflake://analytics.dwh.fact_sales", "mode": "MERGE", "sleep_ms": 100}
             }
         ]
@@ -280,8 +280,8 @@ run_demo_2_retry() {
             {
                 "name": "flaky-payment-processing",
                 "type": "STANDARD",
-                "maxRetries": 3,
-                "timeoutSeconds": 30,
+                "max_retries": 3,
+                "timeout_seconds": 30,
                 "payload": {"action": "process_settlement", "flaky_failures": 2, "sleep_ms": 100}
             }
         ]
@@ -466,7 +466,7 @@ run_demo_4_agent() {
             {
                 "name": "analyze-data",
                 "type": "AGENT",
-                "dependsOn": ["extract-data"],
+                "depends_on": ["extract-data"],
                 "payload": {
                     "prompt": "Analyze regional sales records [150.0, 320.0, 480.0]. Compute total using calculate tool, echo audit statement, and formulate recommendation.",
                     "system_prompt": "You are a financial analyst agent. Always verify calculations with the calculate tool.",
@@ -476,7 +476,7 @@ run_demo_4_agent() {
             {
                 "name": "human-approval",
                 "type": "APPROVAL",
-                "dependsOn": ["analyze-data"],
+                "depends_on": ["analyze-data"],
                 "payload": {
                     "description": "Executive review & sign-off on Q4 Financial Summary before external disclosure",
                     "timeout_seconds": 60
@@ -485,7 +485,7 @@ run_demo_4_agent() {
             {
                 "name": "publish-results",
                 "type": "STANDARD",
-                "dependsOn": ["human-approval"],
+                "depends_on": ["human-approval"],
                 "payload": {
                     "action": "publish_financial_statement",
                     "channel": "investor_relations_portal",

@@ -242,7 +242,7 @@ create_chaos_workflow() {
     # Build tasks JSON payload
     local tasks_json="["
     for i in $(seq 1 "$task_count"); do
-        tasks_json="${tasks_json}{\"name\":\"chaos-task-${i}\",\"type\":\"STANDARD\",\"payload\":{\"sleep_ms\":${sleep_ms}},\"maxRetries\":3,\"timeoutSeconds\":60,\"heartbeatTimeoutSeconds\":10}"
+        tasks_json="${tasks_json}{\"name\":\"chaos-task-${i}\",\"type\":\"STANDARD\",\"payload\":{\"sleep_ms\":${sleep_ms}},\"max_retries\":3,\"timeout_seconds\":60,\"heartbeat_timeout_seconds\":10}"
         if [ "$i" -lt "$task_count" ]; then
             tasks_json="${tasks_json},"
         fi
