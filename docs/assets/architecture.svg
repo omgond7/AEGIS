@@ -1,0 +1,197 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 830" width="1200" height="830" font-family="-apple-system, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070b14"/><stop offset="1" stop-color="#0d1526"/>
+    </linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0H0V28" fill="none" stroke="#162033" stroke-width=".6"/>
+    </pattern>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#60a5fa"/>
+    </marker>
+    <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#34d399"/>
+    </marker>
+    <marker id="arp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#c084fc"/>
+    </marker>
+    <style>
+      .h{fill:#f1f5f9;font-size:15px;font-weight:700}
+      .t{fill:#e2e8f0;font-size:13px;font-weight:700}
+      .s{fill:#94a3b8;font-size:11.5px}
+      .m{fill:#7dd3fc;font-size:11px;font-family:'SF Mono',Menlo,Consolas,monospace}
+      .k{fill:#64748b;font-size:10.5px;font-weight:700;letter-spacing:1.4px}
+      .card{fill:#0f172a;stroke:#1e293b;stroke-width:1.2}
+      .lbl{fill:#cbd5e1;font-size:11px;font-weight:600}
+      .chip{fill:#111c33;stroke:#1e3a5f}
+      .flow{fill:none;stroke:#60a5fa;stroke-width:1.8}
+    </style>
+  </defs>
+
+  <rect width="1200" height="830" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="830" rx="18" fill="url(#grid)" opacity=".6"/>
+
+  <!-- ============ CLIENTS ============ -->
+  <text x="30" y="40" class="k">CLIENTS</text>
+  <g>
+    <rect x="30" y="52" width="230" height="52" rx="12" class="card" stroke="#334155"/>
+    <text x="48" y="74" class="t">Web Dashboard</text><text x="48" y="92" class="m">:8080/dashboard · 5s poll</text>
+    <rect x="275" y="52" width="230" height="52" rx="12" class="card" stroke="#334155"/>
+    <text x="293" y="74" class="t">aegis-cli (Go)</text><text x="293" y="92" class="m">table | json output</text>
+    <rect x="520" y="52" width="240" height="52" rx="12" class="card" stroke="#334155"/>
+    <text x="538" y="74" class="t">Services / Prometheus</text><text x="538" y="92" class="m">REST · /actuator/prometheus</text>
+  </g>
+  <path class="flow" d="M145 104 V146" marker-end="url(#ar)"/>
+  <path class="flow" d="M390 104 V146" marker-end="url(#ar)"/>
+  <path class="flow" d="M640 104 V146" marker-end="url(#ar)"/>
+
+  <!-- ============ CONTROL PLANE ============ -->
+  <rect x="30" y="150" width="730" height="420" rx="16" fill="#0b1324" stroke="#3b82f6" stroke-width="1.6"/>
+  <text x="50" y="178" class="h">AEGIS Control Plane</text>
+  <text x="212" y="178" class="s">Java 21 · Spring Boot 3 · virtual threads (Project Loom) · HikariCP (25)</text>
+
+  <rect x="45" y="192" width="700" height="56" rx="10" fill="#0f1b33" stroke="#1d4ed8"/>
+  <text x="62" y="214" class="t">REST API  /api/v1</text>
+  <text x="196" y="214" class="m">workflows · tasks · workers · dlq · idempotency · dashboard</text>
+  <text x="62" y="235" class="s">RequestId MDC filter · 1 MB request-size limit · Bean Validation · GlobalExceptionHandler → 400 / 404 / 409 / 413</text>
+
+  <!-- engine grid -->
+  <g>
+    <rect x="45" y="262" width="222" height="140" rx="11" class="card" stroke="#334155"/>
+    <text x="60" y="286" class="t">DagValidator</text>
+    <text x="60" y="306" class="s">Kahn's topological sort</text>
+    <text x="60" y="324" class="s">cycles · self-deps · unknown deps</text>
+    <text x="60" y="342" class="s">duplicate task names</text>
+    <text x="60" y="382" class="m">invalid DAG → 400</text>
+
+    <rect x="281" y="262" width="222" height="140" rx="11" class="card" stroke="#334155"/>
+    <text x="296" y="286" class="t">SchedulerEngine</text>
+    <text x="440" y="286" class="m">5 s</text>
+    <text x="296" y="306" class="s">PENDING → QUEUED when all</text>
+    <text x="296" y="324" class="s">dependencies SUCCEEDED</text>
+    <text x="296" y="342" class="s">DependencyResolver · StateAggregator</text>
+    <text x="296" y="382" class="m">fair priority interleaving</text>
+
+    <rect x="517" y="262" width="228" height="140" rx="11" class="card" stroke="#10b981" stroke-width="1.5"/>
+    <text x="532" y="286" class="t">SkipLockedTaskQueue</text>
+    <text x="532" y="306" class="s">single CTE: SELECT … LIMIT 1</text>
+    <text x="532" y="324" class="m">FOR UPDATE SKIP LOCKED</text>
+    <text x="532" y="342" class="s">→ UPDATE status=LEASED,</text>
+    <text x="532" y="360" class="s">  lease_id, lease_version + 1</text>
+    <text x="532" y="382" class="m">priority DESC, queued_at ASC</text>
+
+    <rect x="45" y="414" width="222" height="140" rx="11" class="card" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="60" y="438" class="t">MonitorEngine</text>
+    <text x="204" y="438" class="m">10 s</text>
+    <text x="60" y="458" class="s">reclaim expired leases</text>
+    <text x="60" y="476" class="s">enforce execution timeouts</text>
+    <text x="60" y="494" class="s">mark silent workers OFFLINE (60 s)</text>
+    <text x="60" y="512" class="s">expire idempotency keys</text>
+    <text x="60" y="538" class="m">lease_version++ (fencing)</text>
+
+    <rect x="281" y="414" width="222" height="140" rx="11" class="card" stroke="#334155"/>
+    <text x="296" y="438" class="t">RetryPolicy · DLQ</text>
+    <text x="296" y="458" class="m">min(base·2ⁿ, 300 s) + jitter</text>
+    <text x="296" y="478" class="s">DEAD_LETTERED after max_retries</text>
+    <text x="296" y="496" class="s">payload + last error preserved</text>
+    <text x="296" y="514" class="s">keyset-paginated listing</text>
+    <text x="296" y="538" class="m">POST /dlq/{id}/retry</text>
+
+    <rect x="517" y="414" width="228" height="140" rx="11" class="card" stroke="#334155"/>
+    <text x="532" y="438" class="t">StateMachine · Observability</text>
+    <text x="532" y="458" class="s">guarded transition table</text>
+    <text x="532" y="476" class="s">Micrometer counters, timers, gauges</text>
+    <text x="532" y="494" class="s">structured JSON logs (logback)</text>
+    <text x="532" y="512" class="s">health: Postgres + Redis</text>
+    <text x="532" y="538" class="m">aegis.task.claim.duration</text>
+  </g>
+
+  <!-- ============ WORKER FLEET ============ -->
+  <rect x="884" y="168" width="290" height="402" rx="16" fill="#0a1a17" stroke="#065f46" opacity=".55"/>
+  <rect x="876" y="159" width="290" height="402" rx="16" fill="#0a1a17" stroke="#047857" opacity=".75"/>
+  <rect x="868" y="150" width="290" height="402" rx="16" fill="#08140f" stroke="#10b981" stroke-width="1.6"/>
+  <text x="888" y="178" class="h">Go Worker Fleet</text>
+  <text x="1030" y="178" class="m">× 3 containers</text>
+  <text x="888" y="198" class="s">static binary · goroutine per task · slog JSON</text>
+
+  <rect x="883" y="212" width="260" height="64" rx="10" class="card" stroke="#1f3b33"/>
+  <text x="898" y="234" class="t">Poll loop</text>
+  <text x="898" y="252" class="s">semaphore = max_concurrency (5)</text>
+  <text x="898" y="268" class="s">backoff 1 s → 10 s on empty queue</text>
+
+  <rect x="883" y="286" width="260" height="64" rx="10" class="card" stroke="#1f3b33"/>
+  <text x="898" y="308" class="t">Heartbeat manager</text>
+  <text x="898" y="326" class="s">renews lease every 10 s</text>
+  <text x="898" y="342" class="s">lease lost → cancel task context</text>
+
+  <rect x="883" y="360" width="260" height="118" rx="10" class="card" stroke="#1f3b33"/>
+  <text x="898" y="382" class="t">Executor registry</text>
+  <rect x="898" y="392" width="72" height="22" rx="6" class="chip"/><text x="906" y="407" class="lbl">STANDARD</text>
+  <rect x="976" y="392" width="56" height="22" rx="6" class="chip" stroke="#7e22ce"/><text x="984" y="407" class="lbl">AGENT</text>
+  <rect x="1038" y="392" width="78" height="22" rx="6" class="chip" stroke="#b45309"/><text x="1046" y="407" class="lbl">APPROVAL</text>
+  <text x="898" y="434" class="s">agent: LLM ⇄ tool loop, ≤10 iterations,</text>
+  <text x="898" y="450" class="s">token budget, 30 s tool timeout</text>
+  <text x="898" y="466" class="s">approval: parks until human decides</text>
+
+  <rect x="883" y="488" width="260" height="50" rx="10" class="card" stroke="#1f3b33"/>
+  <text x="898" y="510" class="t">Graceful shutdown</text>
+  <text x="898" y="527" class="s">SIGTERM → drain in-flight → deregister</text>
+
+  <!-- worker <-> API -->
+  <path class="flow" d="M866 222 H762" marker-end="url(#ar)" stroke="#34d399"/>
+  <path class="flow" d="M762 238 H866" marker-end="url(#arg)" stroke="#34d399"/>
+  <text x="772" y="210" class="m" fill="#6ee7b7">claim · start</text>
+  <text x="772" y="260" class="m" fill="#6ee7b7">heartbeat</text>
+  <text x="772" y="275" class="m" fill="#6ee7b7">complete</text>
+  <text x="772" y="290" class="m" fill="#6ee7b7">fail</text>
+  <text x="772" y="310" class="s">HTTP/JSON</text>
+  <text x="772" y="325" class="s">only</text>
+
+  <!-- ============ DATA LAYER ============ -->
+  <path class="flow" d="M275 572 V626" marker-end="url(#ar)"/>
+  <text x="285" y="603" class="m">ACID transactions · Flyway</text>
+  <path class="flow" d="M652 572 V626" marker-end="url(#ar)"/>
+  <text x="662" y="603" class="m">atomic Lua</text>
+
+  <rect x="30" y="630" width="590" height="170" rx="16" fill="#0b1324" stroke="#3b82f6" stroke-width="1.4"/>
+  <text x="50" y="658" class="h">PostgreSQL 16</text>
+  <text x="168" y="658" class="s">single source of truth · the queue is a table</text>
+  <g>
+    <rect x="50" y="672" width="92" height="26" rx="7" class="chip"/><text x="62" y="689" class="lbl">workflows</text>
+    <rect x="150" y="672" width="62" height="26" rx="7" class="chip" stroke="#10b981"/><text x="162" y="689" class="lbl">tasks</text>
+    <rect x="220" y="672" width="138" height="26" rx="7" class="chip"/><text x="232" y="689" class="lbl">task_dependencies</text>
+    <rect x="366" y="672" width="112" height="26" rx="7" class="chip"/><text x="378" y="689" class="lbl">task_attempts</text>
+    <rect x="486" y="672" width="118" height="26" rx="7" class="chip" stroke="#f87171"/><text x="497" y="689" class="lbl">dead_letter_queue</text>
+    <rect x="50" y="706" width="78" height="26" rx="7" class="chip"/><text x="62" y="723" class="lbl">workers</text>
+    <rect x="136" y="706" width="130" height="26" rx="7" class="chip"/><text x="148" y="723" class="lbl">idempotency_keys</text>
+  </g>
+  <text x="50" y="758" class="m">partial index idx_tasks_queue (priority DESC, queued_at) WHERE status='QUEUED'</text>
+  <text x="50" y="778" class="m">partial index idx_tasks_lease_expiry WHERE status IN ('LEASED','RUNNING')</text>
+
+  <rect x="640" y="630" width="200" height="170" rx="16" fill="#1a0b0f" stroke="#ef4444" stroke-width="1.4"/>
+  <text x="660" y="658" class="h">Redis 7</text>
+  <text x="660" y="680" class="s">per-key dispatch rate limit</text>
+  <text x="660" y="704" class="m">ratelimit:{key}</text>
+  <text x="660" y="722" class="m">GET → INCR → EXPIRE 1s</text>
+  <text x="660" y="750" class="s">fails open to a no-op</text>
+  <text x="660" y="768" class="s">limiter if Redis is down</text>
+
+  <rect x="868" y="630" width="290" height="170" rx="16" fill="#140b1f" stroke="#a855f7" stroke-width="1.4"/>
+  <text x="888" y="658" class="h">LLM providers</text>
+  <text x="888" y="682" class="s">pluggable LLMClient interface</text>
+  <text x="888" y="706" class="m">OpenAI-compatible · Mock</text>
+  <text x="888" y="734" class="s">tool calls: calculate, echo, …</text>
+  <text x="888" y="752" class="s">guardrails: empty-response rejection,</text>
+  <text x="888" y="770" class="s">iteration &amp; token budgets</text>
+  <path class="flow" d="M1013 554 V626" marker-end="url(#arp)" stroke="#c084fc"/>
+
+  <!-- forbidden path -->
+  <g>
+    <path d="M866 545 C 820 590, 760 600, 622 640" fill="none" stroke="#f87171" stroke-width="1.6" stroke-dasharray="6 5"/>
+    <circle cx="790" cy="596" r="11" fill="#1f0a0a" stroke="#f87171" stroke-width="1.5"/>
+    <path d="M785 591 L795 601 M795 591 L785 601" stroke="#f87171" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="806" y="612" class="m" fill="#fca5a5">workers never touch the DB</text>
+  </g>
+
+  <text x="1170" y="820" text-anchor="end" class="s" opacity=".7">AEGIS · system architecture</text>
+</svg>

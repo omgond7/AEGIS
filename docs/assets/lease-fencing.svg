@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" width="1200" height="430" font-family="-apple-system, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070b14"/><stop offset="1" stop-color="#0d1526"/>
+    </linearGradient>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#60a5fa"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#34d399"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f87171"/></marker>
+    <marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#fbbf24"/></marker>
+    <style>
+      .lane{fill:#e2e8f0;font-size:14px;font-weight:700}
+      .ls{fill:#64748b;font-size:11px}
+      .ev{fill:#cbd5e1;font-size:11.5px;font-weight:600}
+      .m{font-size:11px;font-family:'SF Mono',Menlo,Consolas,monospace}
+    </style>
+  </defs>
+  <rect width="1200" height="430" rx="18" fill="url(#bg)"/>
+  <text x="32" y="40" fill="#f1f5f9" font-size="17" font-weight="800">Lease fencing: why a zombie worker can't double-commit</text>
+  <text x="32" y="62" fill="#94a3b8" font-size="12.5">Every claim and every reclaim bumps lease_version and rotates lease_id. Writes are accepted only with the current lease.</text>
+
+  <!-- lanes -->
+  <g>
+    <rect x="24" y="92" width="1152" height="68" rx="10" fill="#0f172a"/>
+    <rect x="24" y="176" width="1152" height="80" rx="10" fill="#0b1324" stroke="#1d4ed8" stroke-opacity=".5"/>
+    <rect x="24" y="272" width="1152" height="68" rx="10" fill="#0f172a"/>
+    <text x="40" y="122" class="lane">worker-A</text><text x="40" y="140" class="ls">Go · partitioned</text>
+    <text x="40" y="210" class="lane">AEGIS server</text><text x="40" y="228" class="ls">Postgres row</text>
+    <text x="40" y="302" class="lane">worker-B</text><text x="40" y="320" class="ls">Go · healthy</text>
+  </g>
+
+  <!-- worker A life line -->
+  <path d="M170 126 H400" stroke="#60a5fa" stroke-width="3" stroke-linecap="round"/>
+  <path d="M400 126 H850" stroke="#f87171" stroke-width="2" stroke-dasharray="6 6"/>
+  <g fill="#60a5fa"><circle cx="270" cy="126" r="4"/><circle cx="340" cy="126" r="4"/></g>
+  <text x="252" y="112" class="m" fill="#93c5fd">heartbeat ♥ ♥</text>
+  <text x="408" y="112" class="ev" fill="#fca5a5">⚡ network partition: heartbeats stop</text>
+
+  <!-- server lease bars -->
+  <rect x="200" y="196" width="360" height="22" rx="6" fill="#1e3a8a" stroke="#60a5fa"/>
+  <text x="212" y="212" class="m" fill="#dbeafe">lease L1 · lease_version = 1</text>
+  <rect x="640" y="196" width="330" height="22" rx="6" fill="#064e3b" stroke="#34d399"/>
+  <text x="652" y="212" class="m" fill="#d1fae5">lease L2 · lease_version = 3</text>
+  <path d="M470 190 V250" stroke="#fbbf24" stroke-dasharray="3 3"/>
+  <text x="464" y="246" text-anchor="end" class="m" fill="#fde68a">lease expires (no heartbeat 5 s)</text>
+  <circle cx="575" cy="207" r="9" fill="#2a1d05" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="575" y="211" text-anchor="middle" class="m" fill="#fbbf24">⟳</text>
+  <text x="478" y="168" class="m" fill="#fde68a">MonitorEngine reclaim → QUEUED · v=2</text>
+
+  <!-- worker B life line -->
+  <path d="M640 306 H1000" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+  <g fill="#34d399"><circle cx="720" cy="306" r="4"/><circle cx="800" cy="306" r="4"/><circle cx="880" cy="306" r="4"/></g>
+  <text x="704" y="328" class="m" fill="#6ee7b7">heartbeat ♥ ♥ ♥</text>
+
+  <!-- arrows -->
+  <path d="M200 132 V192" stroke="#60a5fa" stroke-width="1.8" marker-end="url(#b)"/>
+  <text x="208" y="168" class="m" fill="#93c5fd">claim</text>
+  <path d="M640 300 V224" stroke="#34d399" stroke-width="1.8" marker-end="url(#g)"/>
+  <text x="648" y="268" class="m" fill="#6ee7b7">claim</text>
+
+  <path d="M860 132 V192" stroke="#f87171" stroke-width="1.8" marker-end="url(#r)"/>
+  <text x="868" y="150" class="m" fill="#fca5a5">complete(L1)</text>
+  <g transform="translate(860 126)">
+    <circle r="12" fill="#2a0a0a" stroke="#f87171" stroke-width="1.6"/>
+    <path d="M-5 -5 L5 5 M5 -5 L-5 5" stroke="#f87171" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+  <text x="880" y="122" class="m" fill="#f87171" font-weight="700">409 LEASE_EXPIRED</text>
+
+  <path d="M990 300 V224" stroke="#34d399" stroke-width="1.8" marker-end="url(#g)"/>
+  <text x="998" y="290" class="m" fill="#6ee7b7">complete(L2)</text>
+  <text x="998" y="268" class="m" fill="#34d399" font-weight="700">200 SUCCEEDED</text>
+
+  <!-- outcome -->
+  <rect x="1012" y="190" width="150" height="36" rx="9" fill="#052e1f" stroke="#34d399"/>
+  <text x="1087" y="213" text-anchor="middle" class="ev" fill="#a7f3d0">exactly one commit</text>
+
+  <!-- time axis -->
+  <path d="M170 370 H1170" stroke="#334155" marker-end="url(#y)"/>
+  <g class="m" fill="#64748b" text-anchor="middle">
+    <text x="200" y="390">claim</text><text x="400" y="390">partition</text><text x="470" y="390">expiry</text><text x="575" y="390">reclaim</text><text x="640" y="390">re-claim</text><text x="860" y="390">stale write</text><text x="990" y="390">commit</text>
+  </g>
+  <text x="170" y="414" class="ls">Sequence reproduced live by scripts/demo_fencing.sh (make demo-fencing) against the Docker Compose cluster.</text>
+</svg>

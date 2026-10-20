@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" font-family="-apple-system, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#05070d"/>
+      <stop offset=".55" stop-color="#0b1222"/>
+      <stop offset="1" stop-color="#101a33"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".78" cy=".45" r=".55">
+      <stop offset="0" stop-color="#3b82f6" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#3b82f6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx=".1" cy=".95" r=".5">
+      <stop offset="0" stop-color="#10b981" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="title" x1="0" x2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#93c5fd"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" x2="1">
+      <stop offset="0" stop-color="#60a5fa" stop-opacity=".25"/>
+      <stop offset="1" stop-color="#60a5fa" stop-opacity=".7"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#1e293b" stroke-width=".6"/>
+    </pattern>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <style>
+      .node{fill:#0f172a;stroke-width:1.6}
+      .lbl{fill:#e2e8f0;font-size:13px;font-weight:600}
+      .sub{fill:#64748b;font-size:10.5px;font-family:'SF Mono',Menlo,Consolas,monospace}
+      .chip{fill:#0f172a;stroke:#1e3a5f}
+      .chipt{fill:#cbd5e1;font-size:13px;font-weight:600}
+      .chipn{fill:#60a5fa;font-size:13px;font-weight:700;font-family:'SF Mono',Menlo,Consolas,monospace}
+      @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+      .beat{animation:pulse 2.4s ease-in-out infinite}
+      .beat2{animation:pulse 2.4s ease-in-out .8s infinite}
+      .beat3{animation:pulse 2.4s ease-in-out 1.6s infinite}
+    </style>
+  </defs>
+
+  <rect width="1200" height="440" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="440" rx="18" fill="url(#grid)" opacity=".55"/>
+  <rect width="1200" height="440" rx="18" fill="url(#glow)"/>
+  <rect width="1200" height="440" rx="18" fill="url(#glow2)"/>
+
+  <!-- Shield mark -->
+  <g transform="translate(64 70)">
+    <path d="M28 0 L56 10 V30 C56 48 44 60 28 66 C12 60 0 48 0 30 V10 Z" fill="#0f172a" stroke="#60a5fa" stroke-width="2"/>
+    <path d="M17 33 L25 41 L40 24" fill="none" stroke="#34d399" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="140" y="118" font-size="64" font-weight="800" letter-spacing="6" fill="url(#title)">AEGIS</text>
+
+  <text x="66" y="178" font-size="25" font-weight="700" fill="#f1f5f9">Distributed, fault-tolerant workflow &amp;</text>
+  <text x="66" y="210" font-size="25" font-weight="700" fill="#f1f5f9">AI-agent orchestration engine</text>
+  <text x="66" y="248" font-size="15" fill="#94a3b8">Java 21 virtual-thread control plane · Go worker fleet · PostgreSQL</text>
+  <text x="66" y="270" font-size="15" fill="#94a3b8">SKIP LOCKED queue · lease fencing · retries, DLQ &amp; human approval gates</text>
+
+  <!-- Stat chips (live benchmark numbers) -->
+  <g transform="translate(66 304)">
+    <rect class="chip" width="158" height="44" rx="10"/>
+    <text x="14" y="27" class="chipn">≈65/s</text><text x="72" y="27" class="chipt">tasks</text>
+    <rect class="chip" x="170" width="176" height="44" rx="10"/>
+    <text x="184" y="27" class="chipn">0.61 ms</text><text x="254" y="27" class="chipt">avg claim</text>
+    <rect class="chip" x="358" width="166" height="44" rx="10"/>
+    <text x="372" y="27" class="chipn">≤15.5 s</text><text x="440" y="27" class="chipt">failover</text>
+  </g>
+  <g transform="translate(66 360)">
+    <rect class="chip" width="216" height="44" rx="10"/>
+    <text x="14" y="27" class="chipn">527</text><text x="52" y="27" class="chipt">automated tests</text>
+    <rect class="chip" x="228" width="296" height="44" rx="10"/>
+    <text x="242" y="27" class="chipn">0</text><text x="260" y="27" class="chipt">stale writes accepted (409)</text>
+  </g>
+
+  <!-- Live DAG illustration -->
+  <g transform="translate(655 96) scale(.94)">
+    <!-- edges -->
+    <g fill="none" stroke="url(#edge)" stroke-width="2">
+      <path id="e1" d="M90 40 C150 40 150 -0 210 0"/>
+      <path id="e2" d="M90 40 C150 40 150 80 210 80"/>
+      <path id="e3" d="M90 40 C150 40 150 160 210 160"/>
+      <path id="e4" d="M330 0 C370 0 370 80 410 80"/>
+      <path id="e5" d="M330 80 L410 80"/>
+      <path id="e6" d="M330 160 C370 160 370 80 410 80"/>
+      <path id="e7" d="M470 100 L470 200 C470 230 440 236 400 236 L340 236" stroke-dasharray="5 5"/>
+    </g>
+    <!-- packets -->
+    <g fill="#93c5fd" filter="url(#soft)">
+      <circle r="5"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#e1"/></animateMotion></circle>
+      <circle r="5"><animateMotion dur="2.4s" begin="-.4s" repeatCount="indefinite"><mpath href="#e2"/></animateMotion></circle>
+      <circle r="5"><animateMotion dur="2.4s" begin="-.8s" repeatCount="indefinite"><mpath href="#e3"/></animateMotion></circle>
+      <circle r="5"><animateMotion dur="2.4s" begin="-1.2s" repeatCount="indefinite"><mpath href="#e4"/></animateMotion></circle>
+      <circle r="5"><animateMotion dur="2.4s" begin="-1.4s" repeatCount="indefinite"><mpath href="#e5"/></animateMotion></circle>
+      <circle r="5"><animateMotion dur="2.4s" begin="-1.6s" repeatCount="indefinite"><mpath href="#e6"/></animateMotion></circle>
+    </g>
+    <g fill="#e0f2fe">
+      <circle r="2.4"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#e1"/></animateMotion></circle>
+      <circle r="2.4"><animateMotion dur="2.4s" begin="-.4s" repeatCount="indefinite"><mpath href="#e2"/></animateMotion></circle>
+      <circle r="2.4"><animateMotion dur="2.4s" begin="-.8s" repeatCount="indefinite"><mpath href="#e3"/></animateMotion></circle>
+      <circle r="2.4"><animateMotion dur="2.4s" begin="-1.2s" repeatCount="indefinite"><mpath href="#e4"/></animateMotion></circle>
+      <circle r="2.4"><animateMotion dur="2.4s" begin="-1.4s" repeatCount="indefinite"><mpath href="#e5"/></animateMotion></circle>
+      <circle r="2.4"><animateMotion dur="2.4s" begin="-1.6s" repeatCount="indefinite"><mpath href="#e6"/></animateMotion></circle>
+    </g>
+
+    <!-- nodes -->
+    <g>
+      <rect class="node" x="-30" y="16" width="120" height="48" rx="11" stroke="#34d399"/>
+      <text class="lbl" x="-16" y="38">extract</text><text class="sub" x="-16" y="54">SUCCEEDED</text>
+      <circle cx="78" cy="28" r="4" fill="#34d399"/>
+    </g>
+    <g>
+      <rect class="node" x="210" y="-24" width="120" height="48" rx="11" stroke="#60a5fa"/>
+      <text class="lbl" x="224" y="-2">transform</text><text class="sub" x="224" y="14">RUNNING · w-1</text>
+      <circle class="beat" cx="318" cy="-12" r="4" fill="#60a5fa"/>
+    </g>
+    <g>
+      <rect class="node" x="210" y="56" width="120" height="48" rx="11" stroke="#c084fc"/>
+      <text class="lbl" x="224" y="78">llm-agent</text><text class="sub" x="224" y="94">AGENT · tools</text>
+      <circle class="beat2" cx="318" cy="68" r="4" fill="#c084fc"/>
+    </g>
+    <g>
+      <rect class="node" x="210" y="136" width="120" height="48" rx="11" stroke="#60a5fa"/>
+      <text class="lbl" x="224" y="158">enrich</text><text class="sub" x="224" y="174">RUNNING · w-3</text>
+      <circle class="beat3" cx="318" cy="148" r="4" fill="#60a5fa"/>
+    </g>
+    <g>
+      <rect class="node" x="410" y="56" width="120" height="48" rx="11" stroke="#fbbf24"/>
+      <text class="lbl" x="424" y="78">approve</text><text class="sub" x="424" y="94">HUMAN GATE</text>
+      <circle cx="518" cy="68" r="4" fill="#fbbf24"/>
+    </g>
+    <!-- recovery loop -->
+    <g>
+      <rect class="node" x="200" y="212" width="140" height="48" rx="11" stroke="#f87171" stroke-dasharray="4 3"/>
+      <text class="lbl" x="214" y="234">lease reclaim</text><text class="sub" x="214" y="250">409 · v=N+1</text>
+    </g>
+    <text x="-30" y="300" font-size="12" fill="#64748b" font-family="'SF Mono',Menlo,Consolas,monospace">SELECT … FOR UPDATE SKIP LOCKED  ·  lease_version fencing</text>
+  </g>
+</svg>
